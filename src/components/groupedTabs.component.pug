@@ -1,18 +1,3 @@
-//- 全屏隐藏原生工具栏时保留切换入口。
-button.sp-sidebar-toggle(
-    type='button',
-    (click)='sidebarVisibility.toggle()',
-    [title]="'Show or hide the sidebar (Better Sidebar)' | translate",
-    [attr.aria-label]="'Show or hide the sidebar (Better Sidebar)' | translate",
-    [attr.aria-expanded]='!sidebarVisibility.hidden'
-)
-    svg.sidebar-plus-toggle-icon(viewBox='0 0 24 24', aria-hidden='true', focusable='false')
-        rect(x='3', y='4', width='18', height='16', rx='2')
-        g.sidebar-plus-icon-panel
-            rect.sidebar-plus-icon-pane(x='4', y='5', width='5', height='14', rx='1')
-        path(d='M9 4v16')
-
-//- 每个文件夹对应一个分组，无文件夹的标签归入 Ungrouped。
 .sp-tab-groups(
     cdkDropList,
     cdkDropListOrientation='horizontal',
@@ -26,18 +11,22 @@ button.sp-sidebar-toggle(
         cdkDrag,
         cdkDragLockAxis='x',
         cdkDragBoundary='.sp-tab-groups',
-        [cdkDragDisabled]='closingGroupIds.has(group.id)',
+        [cdkDragDisabled]='group.id === ungroupedId || closingGroupIds.has(group.id)',
         [cdkDragData]='group.id',
         (cdkDragStarted)='onGroupDragStarted()',
         (cdkDragEnded)='onGroupDragEnded()',
         [class.sp-collapsed]='group.collapsed',
         [class.sp-ungrouped]='group.id === ungroupedId',
         [attr.data-group-id]='group.id',
-        [style.--sp-group-color]='group.color ?? "transparent"',
+        [style.--sp-group-color]='group.color || "var(--theme-primary)"',
         [style.--sp-group-foreground]='group.foreground'
     )
         .sp-tab-group-line(*ngIf='group.color && !group.collapsed', aria-hidden='true')
-        .sp-tab-group-label
+        .sp-tab-group-label(
+            *ngIf='group.id !== ungroupedId',
+            [class.sp-pure]='group.pure',
+            (contextmenu)='openEditor($event, group)'
+        )
             button.sp-tab-group-header(
                 type='button',
                 cdkDragHandle,
@@ -49,26 +38,14 @@ button.sp-sidebar-toggle(
                 [attr.aria-label]="group.name + ', ' + group.tabs.length + ' tabs'"
             )
                 span.sp-tab-group-name {{ group.name }}
-            button.sp-tab-group-close(
-                type='button',
-                [disabled]='closingGroupIds.has(group.id)',
-                [attr.aria-label]="'Close group (all tabs)' | translate",
-                [title]="'Close group (all tabs)' | translate",
-                (mousedown)='$event.stopPropagation()',
-                (dblclick)='$event.stopPropagation()',
-                (keydown)='$event.stopPropagation()',
-                (click)='onGroupClose($event, group)'
-            )
-                svg(viewBox='0 0 16 16', aria-hidden='true', focusable='false')
-                    path(d='M4 4l8 8M12 4l-8 8', fill='none', stroke='currentColor', stroke-width='1.8', stroke-linecap='round')
+                span.sp-tab-count(*ngIf='group.collapsed') {{ group.tabs.length }}
 
         .sp-tab-group-tabs(
             *ngIf='!group.collapsed',
             cdkDropList,
             cdkDropListOrientation='horizontal',
             [id]="'sp-group-' + group.id",
-            [cdkDropListConnectedTo]='connectedGroupListIds(group.id)',
-            [cdkDropListEnterPredicate]='canEnterTabGroup',
+            [cdkDropListSortingDisabled]='true',
             [cdkDropListData]='group.id',
             role='group',
             [attr.aria-label]='group.name',
@@ -81,9 +58,10 @@ button.sp-sidebar-toggle(
                 [cdkDragBoundary]='allowCrossGroupDrag ? ".sp-tab-groups" : ".sp-tab-group-tabs"',
                 [cdkDragData]='{ tab: tab, groupId: group.id }',
                 (cdkDragStarted)='onTabDragStarted()',
+                (cdkDragMoved)='onTabDragMoved($event)',
                 (cdkDragEnded)='onTabDragEnded()',
                 [class.active]='tab === app.activeTab',
-                [style.--sp-group-color]='group.color ?? "transparent"',
+                [style.--sp-group-color]='group.color || "var(--theme-primary)"',
                 [attr.role]="'tab'",
                 [attr.aria-selected]='tab === app.activeTab',
                 [attr.tabindex]="tab === app.activeTab ? 0 : -1",
@@ -133,3 +111,54 @@ button.sp-sidebar-toggle(
 )
     .sp-tab-tooltip-title {{ tab.customTitle || tab.title }}
     .sp-tab-tooltip-meta Tab {{ indexOf(tab) + 1 }}
+
+.sp-release-tab(*ngIf='draggingTab && allowCrossGroupDrag')
+    .sp-stack-names(*ngIf='stacking as pair')
+        span {{ pair.target.customTitle || pair.target.title }}
+        i.fas.fa-plus(aria-hidden='true')
+        span {{ pair.source.customTitle || pair.source.title }}
+    div {{ stacking ? ('Release to create a group' | translate) : ('Drop here to ungroup' | translate) }}
+
+.sp-group-editor(
+    *ngIf='editor as edit',
+    role='dialog',
+    [attr.aria-label]="'Session group' | translate",
+    [style.left.px]='edit.x',
+    [style.top.px]='edit.y',
+    (dblclick)='$event.stopPropagation()',
+    (contextmenu)='$event.preventDefault()',
+    (keydown.escape)='editor = null',
+    (keydown)='$event.stopPropagation()'
+)
+    input.form-control.form-control-sm(
+        type='text',
+        maxlength='80',
+        [attr.aria-label]="'Group name' | translate",
+        [(ngModel)]='edit.name',
+        (keydown.enter)='submitName($event)',
+        (blur)='commitName()'
+    )
+    .sp-swatches
+        button(
+            *ngFor='let color of palette',
+            type='button',
+            [attr.aria-label]='color',
+            [attr.aria-pressed]='edit.color === color',
+            [style.background]='color',
+            [title]='color',
+            (click)='setGroupColor(color)'
+        )
+        input(type='color', [value]='edit.color', (change)='setGroupColor($event.target.value)', [title]="'Custom color' | translate", [attr.aria-label]="'Custom color' | translate")
+    button.sp-menu-item(type='button', (click)='setGroupColor()')
+        i.fas.fa-fw.fa-palette
+        | {{ 'Use automatic color' | translate }}
+    label.sp-menu-item
+        input(type='checkbox', [checked]='autoGroup', (change)='setAutoGroup($event.target.checked)')
+        | {{ 'Automatically group new sessions' | translate }}
+    .sp-menu-divider
+    button.sp-menu-item(type='button', (click)='dissolveGroup()')
+        i.fas.fa-fw.fa-unlink
+        | {{ 'Ungroup all tabs' | translate }}
+    button.sp-menu-item.sp-danger(type='button', (click)='closeGroup()')
+        i.fas.fa-fw.fa-times
+        | {{ 'Close group (all tabs)' | translate }}

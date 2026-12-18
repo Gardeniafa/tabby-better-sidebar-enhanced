@@ -20,6 +20,9 @@ import { SidebarPlusNoticesService } from '../notices.service'
 import { SidebarPlusI18nService } from '../i18n'
 import { SidebarPlusSftpPanelCacheService } from '../sftpPanelCache.service'
 import { SidebarPlusSftpBrowserComponent } from './sftpBrowser.component'
+import { DirectoryFollower } from '../terminalDirectory'
+import { directoryOf } from '../directory.decorator'
+import { SidebarPlusVisibilityService } from '../visibility.service'
 import { sessionKeyOf } from '../transfersRegistry.service'
 
 /**
@@ -108,6 +111,36 @@ export class SidebarPlusSftpComponent implements OnInit, OnDestroy {
      */
     frozen = false
 
+    private follower = new DirectoryFollower()
+
+    get followTerminal (): boolean {
+        return this.config.store.sidebarPlus.sftpFollowTerminal
+    }
+
+    get hasDirectory (): boolean {
+        return !!directoryOf(this.boundTab?.session)
+    }
+
+    toggleFollow (): void {
+        this.config.store.sidebarPlus.sftpFollowTerminal = !this.followTerminal
+        this.follower.reset()
+        void this.config.save()
+    }
+
+    private follow (tab: SSHTabComponent): void {
+        if (!this.followTerminal) {
+            this.follower.reset()
+            return
+        }
+        if (this.visibility.hidden && this.config.store.sidebarPlus.sftpPlacement !== 'right') {
+            return
+        }
+        const browser = this.panels.get(tab)?.instance
+        if (browser?.sftp && browser.session === tab.sshSession) {
+            this.follower.update(browser, directoryOf(tab.session))
+        }
+    }
+
     /** Name of the SSH tab the panel is currently bound to, for the header line. */
     boundTabTitle: string|null = null
     /** True while no focused tab offers a connected SSH session — drives the "waiting" placeholder. */
@@ -189,6 +222,7 @@ export class SidebarPlusSftpComponent implements OnInit, OnDestroy {
         private config: ConfigService,
         private notices: SidebarPlusNoticesService,
         private i18n: SidebarPlusI18nService,
+        private visibility: SidebarPlusVisibilityService,
         private cache: SidebarPlusSftpPanelCacheService,
     ) { }
 
@@ -407,6 +441,9 @@ export class SidebarPlusSftpComponent implements OnInit, OnDestroy {
         // focus, it does not pause upkeep of the one it is pinned to.
         const tab = this.frozen ? this.boundTab : this.resolveFocusedSSHTab()
         if (tab === this.boundTab && tab?.sshSession === this.boundSession) {
+            if (tab) {
+                this.follow(tab)
+            }
             return
         }
         if (this.boundTab) {
@@ -417,7 +454,9 @@ export class SidebarPlusSftpComponent implements OnInit, OnDestroy {
         this.boundTabTitle = tab?.title ?? null
         if (tab) {
             this.everBoundSinceActivation = true
+            this.follower.reset()
             this.attachPanel(tab)
+            this.follow(tab)
         }
     }
 
@@ -595,8 +634,7 @@ export class SidebarPlusSftpComponent implements OnInit, OnDestroy {
             if (path) {
                 ref.instance.path = path
             }
-            // Suppresses the panel's "working directory detection" tip banner,
-            // which needs a shell session we deliberately don't reach for here.
+            // The header displays our own directory reporting status.
             ref.instance.cwdDetectionAvailable = false
             // Favorite folders are stored per profile — a path means nothing
             // on another server. A quick-connect tab has no profile id; the

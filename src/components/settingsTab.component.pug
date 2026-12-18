@@ -92,6 +92,12 @@
         .feature-card-body(*ngIf='groupTabsByFolder')
           .form-line
             .header
+              .title {{ lblAutoGroup }}
+              .description {{ lblAutoGroupDesc }}
+            .control
+              toggle([ngModel]='autoGroup', (ngModelChange)='setAutoGroup($event)')
+          .form-line
+            .header
               .title {{ lblCrossGroupDrag }} #[i.fas.fa-info-circle.info-hint([title]='lblCrossGroupDragHint')]
               .description {{ lblCrossGroupDragDesc }}
             .control
@@ -99,6 +105,20 @@
                 [ngModel]='groupTabsCrossGroupDrag',
                 (ngModelChange)='setGroupTabsCrossGroupDrag($event)'
               )
+          .form-line
+            .header
+              .title {{ lblPalette }}
+              .sp-palette
+                input(
+                  *ngFor='let color of palette; let i = index',
+                  type='color',
+                  [value]='color',
+                  [title]='color',
+                  [attr.aria-label]='lblPalette + " " + (i+1)',
+                  (change)='editPalette(i, $event.target.value)'
+                )
+            .control
+              button.btn.btn-sm.btn-secondary(type='button', (click)='resetPalette()') {{ lblResetPalette }}
 
       .feature-card
         .form-line.block-switch
@@ -353,6 +373,12 @@
               (ngModelChange)="setBlock('showSftp', $event)"
             )
         .feature-card-body.two-columns(*ngIf='sftpOn')
+          .form-line.full-row
+            .header
+              .title {{ lblFollowDirectory }}
+              .description {{ lblFollowDirectoryDesc }}
+            .control
+              toggle([ngModel]='followDirectory', (ngModelChange)='setFollowDirectory($event)')
           .form-line.full-row
             .header
               .title {{ lblPlacement }} #[i.fas.fa-info-circle.info-hint([title]='lblPlacementHint')]

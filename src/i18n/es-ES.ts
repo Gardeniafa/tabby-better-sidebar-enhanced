@@ -5,6 +5,36 @@
  * Formal register throughout (no "tú"), matching the project's chosen tone.
  */
 const es_ES: Record<string, string> = {
+    'Release to create a group': 'Soltar para crear un grupo',
+    'Owner': 'Propietario',
+    'File group': 'Grupo',
+    'Owner or UID': 'Propietario o UID',
+    'Group or GID': 'Grupo o GID',
+    'Drag to resize, double-click to reset': 'Arrastrar para ajustar, doble clic para restablecer',
+    'Reset column widths': 'Restablecer anchos',
+    'Automatic units': 'Unidades automáticas',
+    'Exact bytes': 'Bytes exactos',
+    'Date only': 'Solo fecha',
+    'Date and HH:mm': 'Fecha y HH:mm',
+    'Date and HH:mm:ss': 'Fecha y HH:mm:ss',
+    'Mixed group': 'Grupo mixto',
+    'Session group': 'Grupo de sesiones',
+    'Group name': 'Nombre del grupo',
+    'Group colors': 'Colores de grupo',
+    'Reset colors': 'Restablecer colores',
+    'Use automatic color': 'Color automático',
+    'Ungroup all tabs': 'Desagrupar pestañas',
+    'New session group': 'Nuevo grupo de sesiones',
+    'Add to group': 'Añadir al grupo',
+    'Remove from group': 'Quitar del grupo',
+    'Drop here to ungroup': 'Soltar aquí para desagrupar',
+    'Automatically group new sessions': 'Agrupar las nuevas sesiones',
+    'New sessions join their Tabby profile group. Open tabs stay in place.': 'Las nuevas sesiones se agrupan por perfil de Tabby. Las pestañas abiertas se mantienen.',
+    'Moving a tab leaves the saved profile unchanged.': 'Mover una pestaña no cambia el perfil guardado.',
+    'Follow terminal directory': 'Seguir el directorio de la terminal',
+    'Follow': 'Seguir',
+    'Waiting for a directory report (OSC 7 or OSC 1337)': 'Esperando el directorio (OSC 7 u OSC 1337)',
+    'All SSH hosts share this switch. The shell must report its directory via OSC 7 or OSC 1337.': 'Se aplica a todos los servidores SSH. El shell debe comunicar el directorio mediante OSC 7 u OSC 1337.',
     // sftpPanel.component.ts — header line, auto-return-to-Profiles notices
     'SSH session lost ({tab}) — back to Profiles view': 'Sesión SSH perdida ({tab}) — volver a la vista Perfiles',
     'SSH session lost — back to Profiles view': 'Sesión SSH perdida — volver a la vista Perfiles',
@@ -90,8 +120,8 @@ const es_ES: Record<string, string> = {
         'No se pudo enviar {failed, plural, one {# archivo} other {# archivos}} de {total}',
 
     // sftpBrowser.component.ts — askedToLeave()
-    'Dragging folders out is disabled — enable it in Settings → Better Sidebar':
-        'Arrastrar carpetas hacia fuera está desactivado — actívelo en Ajustes → Better Sidebar',
+    'Dragging folders out is disabled — enable it in Settings → Weave Sidebar':
+        'Arrastrar carpetas hacia fuera está desactivado — actívelo en Ajustes → Weave Sidebar',
 
     // sftpBrowser.component.ts — receiveMove()
     '{name} cannot be moved into itself': '{name} no se puede mover dentro de sí mismo',
@@ -406,7 +436,7 @@ const es_ES: Record<string, string> = {
     'Delete the workspace': 'Eliminar el espacio de trabajo',
     'Delete "{name}"? Hidden profiles and folders become visible everywhere else. This action is irreversible.':
         '¿Eliminar «{name}»? Los perfiles y carpetas ocultos vuelven a ser visibles en el resto. Esta acción es irreversible.',
-    'Better Sidebar settings': 'Ajustes de Better Sidebar',
+    'Weave Sidebar settings': 'Ajustes de Weave Sidebar',
 
     // sidebarTree.component.ts — snippets notices, workspaces, pinned group
     'Variables to fill in on "{name}"': 'Variables por rellenar en «{name}»',
@@ -674,7 +704,7 @@ const es_ES: Record<string, string> = {
 
     // sidebarTree.component.pug — enlaces salientes del pie de página
     'Open the project repository': 'Abrir el repositorio del proyecto',
-    'Open the author profile on GitHub': 'Abrir el perfil del autor en GitHub',
+    'Open the upstream author profile on GitHub': 'Abrir el perfil del autor del proyecto de origen en GitHub',
 
     // Toasts, dialogs and captions that used to be hard-coded in French —    // sftpRemoteEdit.ts, sftpDragOut.ts, transfers.ts, dragOutServer.service.ts,    // editorLauncher.service.ts, mount.service.ts / hostCompat.ts, hotkeys.ts,    // snippets.service.ts, sftpBrowser.component.pug (preparing marker).
     'Could not download {path}': 'No se pudo descargar {path}',
@@ -705,16 +735,16 @@ const es_ES: Record<string, string> = {
     'Could not read the shortcut {path}': 'No se pudo leer el acceso directo {path}',
     'Could not launch the editor {path}': 'No se pudo iniciar el editor {path}',
     'Could not open the "Open with" dialog': 'No se pudo abrir el cuadro «Abrir con»',
-    'Editor remembered: {path} — change it in Settings → Better Sidebar': 'Editor recordado: {path} — se puede cambiar en Ajustes → Better Sidebar',
+    'Editor remembered: {path} — change it in Settings → Weave Sidebar': 'Editor recordado: {path} — se puede cambiar en Ajustes → Weave Sidebar',
     'tabby-better-sidebar cannot start on this version of Tabby — see the console for details': 'tabby-better-sidebar no puede iniciarse en esta versión de Tabby — vea la consola para más detalles',
     'tabby-better-sidebar: {lost} — unavailable on this version of Tabby': 'tabby-better-sidebar: {lost} — no disponible en esta versión de Tabby',
     'the sidebar itself': 'la propia barra lateral',
     'active sessions, SFTP and tunnels': 'las sesiones activas, SFTP y los túneles',
     'the SFTP panel': 'el panel SFTP',
     'profile creation and editing': 'la creación y edición de perfiles',
-    'Insert a line break (Better Sidebar)': 'Insertar un salto de línea (Better Sidebar)',
-    'Filter the profiles (Better Sidebar)': 'Filtrar los perfiles (Better Sidebar)',
-    'Show or hide the sidebar (Better Sidebar)': 'Mostrar u ocultar la barra lateral (Better Sidebar)',
+    'Insert a line break (Weave Sidebar)': 'Insertar un salto de línea (Weave Sidebar)',
+    'Filter the profiles (Weave Sidebar)': 'Filtrar los perfiles (Weave Sidebar)',
+    'Show or hide the sidebar (Weave Sidebar)': 'Mostrar u ocultar la barra lateral (Weave Sidebar)',
     'here': 'aquí',
     'folder': 'carpeta',
     'profile': 'perfil',
@@ -756,7 +786,6 @@ const es_ES: Record<string, string> = {
     'Enabled by default; turn off to restore the native Tabby tab bar.': 'Activada por defecto; desactívala para restaurar la barra de pestañas nativa de Tabby.',
     'Allow dragging tabs between groups': 'Permitir arrastrar pestañas entre grupos',
     'Off keeps a tab inside its own group.': 'Desactivado, una pestaña solo se reordena dentro de su grupo.',
-    'On: dropping a tab on another group changes its folder attribution.': 'Activado, soltar una pestaña en otro grupo cambia su carpeta de origen.',
     // sidebarTree.component.ts — folder color menu
     'Change the color...': 'Cambiar el color…',
     'Folder color': 'Color de la carpeta',

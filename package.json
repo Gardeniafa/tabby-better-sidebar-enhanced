@@ -1,7 +1,12 @@
 {
-  "name": "tabby-better-sidebar-mod",
-  "version": "1.1.5",
-  "description": "Enhanced connection sidebar for Tabby with a folder-grouped, color-coded tab bar (Chrome/Termius-inspired), plus SFTP browser, pinned favorites, live status, workspaces, SSH tunnels and more.",
+  "name": "tabby-weave",
+  "version": "1.1.0",
+  "description": "Weave Sidebar for Tabby — stack tabs into colored groups and customize SFTP columns with terminal directory tracking.",
+  "homepage": "https://github.com/Gardeniafa/tabby-better-sidebar-enhanced",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Gardeniafa/tabby-better-sidebar-enhanced.git"
+  },
   "keywords": [
     "tabby-plugin",
     "tabby",
@@ -38,29 +43,22 @@
   ],
   "main": "dist/index.js",
   "typings": "dist/src/index.d.ts",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/Hao-World/tabby-better-sidebar-mod.git"
-  },
-  "homepage": "https://github.com/Hao-World/tabby-better-sidebar-mod#readme",
-  "bugs": {
-    "url": "https://github.com/Hao-World/tabby-better-sidebar-mod/issues"
-  },
   "scripts": {
     "build": "webpack --progress --color",
     "build:prod": "webpack --progress --color --mode production && node scripts/strip-source-maps.js",
     "watch": "webpack --progress --color --watch",
     "lint:airules": "html-validate \".AIRules/**/*.html\"",
     "lint:i18n": "node scripts/lint-i18n.js",
-    "test": "node --test scripts/test-sftp-clipboard.js scripts/test-os-clipboard.js",
-    "prepublishOnly": "npm run build:prod"
+    "test": "node --test scripts/test-sftp-clipboard.js scripts/test-os-clipboard.js scripts/test-weave.js",
+    "prepublishOnly": "npm run build:prod",
+    "package:offline": "npm run build:prod && python3 scripts/package-offline.py"
   },
   "files": [
     "dist",
     "THIRD-PARTY-NOTICES.md",
     "CHANGELOG.md"
   ],
-  "author": "HaoWorld",
+  "author": "Weave Sidebar contributors (based on HaoWorld and TooMuhtsh)",
   "license": "MIT",
   "devDependencies": {
     "@angular/animations": "^15.0.0",
@@ -93,5 +91,6 @@
     "typescript": "^4.9.5",
     "webpack": "^5.24.4",
     "webpack-cli": "^4.5.0"
-  }
+  },
+  "private": true
 }

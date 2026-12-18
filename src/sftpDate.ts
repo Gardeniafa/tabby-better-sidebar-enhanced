@@ -36,11 +36,21 @@ export function formatSftpDate (date: Date, format: SftpDateFormat, locale: stri
     }
 }
 
+export type SftpTimePrecision = 'date'|'minute'|'second'
+
+export function formatColumnDate (date: Date, format: SftpDateFormat, locale: string, precision: SftpTimePrecision): string {
+    const day = formatSftpDate(date, format, locale)
+    if (precision === 'date') {
+        return day
+    }
+    const time = pad(date.getHours()) + ':' + pad(date.getMinutes())
+    return day + ' ' + time + (precision === 'second' ? ':' + pad(date.getSeconds()) : '')
+}
+
 /** Date and time, for the row tooltip: the column's date followed by a 24-hour `HH:mm:ss`, or `toLocaleString()` untouched for `locale`. */
 export function formatSftpDateTime (date: Date, format: SftpDateFormat, locale: string): string {
     if (format === 'locale') {
         return date.toLocaleString(locale)
     }
-    const time = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
-    return `${formatSftpDate(date, format, locale)} ${time}`
+    return formatColumnDate(date, format, locale, 'second')
 }

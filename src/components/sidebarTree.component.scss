@@ -71,41 +71,6 @@ sidebar-plus-tree .view-mode-bar {
     gap: .25rem;
     margin-bottom: .35rem;
 
-    .sidebar-plus-collapse-button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        flex: 0 0 28px;
-        align-self: stretch;
-        padding: .15rem;
-        border: 1px solid var(--theme-secondary);
-        border-radius: .2rem;
-        background-color: var(--theme-bg-more-2);
-        color: inherit;
-        font-size: .75rem;
-        cursor: pointer;
-        -webkit-app-region: no-drag;
-
-        > svg {
-            width: 18px;
-            height: 18px;
-            fill: none;
-            stroke: currentColor;
-            stroke-width: 1.9;
-            stroke-linecap: round;
-            stroke-linejoin: round;
-        }
-
-        &:hover {
-            background-color: var(--theme-secondary);
-        }
-
-        &:focus-visible {
-            outline: 2px solid var(--theme-primary);
-            outline-offset: 2px;
-        }
-    }
-
     .view-mode-tab {
         display: inline-flex;
         align-items: center;
@@ -1426,7 +1391,7 @@ sidebar-plus-tree .sidebar-plus-footer {
         }
 
         .footer-name { font-weight: 600; }
-        .footer-by { opacity: 0.85; }
+        .footer-by { opacity: 0.85; margin: 0 5px; }
         .footer-by-author { opacity: 0.85; }
         .footer-version { margin-left: 4px; opacity: 0.85; }
     }

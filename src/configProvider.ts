@@ -1,3 +1,4 @@
+import { DEFAULT_PALETTE } from './sessionGroups'
 import { ConfigProvider } from 'tabby-core'
 
 export interface SidebarWorkspace {
@@ -130,6 +131,10 @@ export class SidebarPlusConfigProvider extends ConfigProvider {
             // the name column is always shown and never listed here. See
             // SidebarPlusSftpBrowserComponent.AVAILABLE_COLUMNS for the ids.
             sftpColumns: ['size', 'date', 'mode'] as string[],
+            // Use a stable null default. ConfigProxy clones empty objects on every read.
+            sftpColumnWidths: null as Record<string, number>|null,
+            sftpSizeFormat: 'auto' as 'auto'|'bytes',
+            sftpTimePrecision: 'date' as 'date'|'minute'|'second',
             // Editor a double-clicked remote file opens in — never the OS
             // association, which would *run* an executable instead of editing
             // it. Empty until the first double-click asks for one (or the
@@ -157,6 +162,7 @@ export class SidebarPlusConfigProvider extends ConfigProvider {
             // refresh is a full readdir, which is not free on a large
             // directory.
             sftpAutoRefreshSeconds: 0,
+            sftpFollowTerminal: false,
             // Whether the sidebar leaves the SFTP view for the profile tree on
             // its own once no SSH tab anywhere in the app — splits included —
             // still holds a live session, including from the panel's waiting
@@ -262,7 +268,9 @@ export class SidebarPlusConfigProvider extends ConfigProvider {
             groupTabsByFolder: true,
             // 拖动标签的默认规则：关闭时只能在所属分组内排序；打开后才允许
             // 把标签拖进别的分组（改变归属）。
-            groupTabsCrossGroupDrag: false,
+            groupTabsCrossGroupDrag: true,
+            autoGroupNewSessions: true,
+            sessionGroupPalette: [...DEFAULT_PALETTE],
             // How `.workspace-bar` itself is shown once showWorkspaces is on:
             // 'tabs' is the original flex-wrap strip (wraps onto more rows as
             // workspaces pile up); 'dropdown' swaps it for a single-line

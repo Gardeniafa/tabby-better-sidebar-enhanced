@@ -1,39 +1,47 @@
-import { Injectable, NgZone } from '@angular/core'
-import { Command, CommandLocation, CommandProvider } from 'tabby-core'
-import { TOGGLE_SIDEBAR_HOTKEY_NAME } from './hotkeys'
-import { SidebarPlusI18nService } from './i18n'
-import { SidebarPlusVisibilityService } from './visibility.service'
+/**
+ * One Angular-owned button. When the sidebar is hidden it must live outside
+ * the hidden element. Never reparent or restyle Tabby's own toolbar buttons.
+ */
+export class SidebarTogglePosition {
+    private readonly header = this.button.parentElement!
+    private readonly container = this.header.closest<HTMLElement>('.window.d-flex')!
+    private readonly observer = new MutationObserver(() => this.place())
 
-/** 工具栏独立于侧栏，收起后仍可通过同一个按钮展开。 */
-@Injectable()
-export class SidebarPlusToolbarCommandProvider extends CommandProvider {
-    constructor (
-        private visibility: SidebarPlusVisibilityService,
-        private i18n: SidebarPlusI18nService,
-        private zone: NgZone,
-    ) {
-        super()
+    constructor (private button: HTMLButtonElement) { }
+
+    sync (hidden: boolean): void {
+        this.observer.disconnect()
+        if (!hidden) {
+            this.header.prepend(this.button)
+            return
+        }
+        this.place()
     }
 
-    async provide (): Promise<Command[]> {
-        // Tabby 只在初始化时收集工具栏按钮，显隐交由挂载状态对应的 CSS 控制。
-        return [{
-            id: 'sidebar-plus-toggle-sidebar',
-            label: this.i18n.t(TOGGLE_SIDEBAR_HOTKEY_NAME),
-            locations: [CommandLocation.LeftToolbar],
-            icon: `<svg class="sidebar-plus-toggle-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                <rect x="3" y="4" width="18" height="16" rx="2"/>
-                <g class="sidebar-plus-icon-panel">
-                    <rect class="sidebar-plus-icon-pane" x="4" y="5" width="5" height="14" rx="1"/>
-                </g>
-                <path d="M9 4v16"/>
-            </svg>`,
-            weight: -10,
-            run: async () => {
-                if (document.querySelector('sidebar-plus-tree')) {
-                    this.zone.run(() => this.visibility.toggle())
-                }
-            },
-        }]
+    destroy (): void {
+        this.observer.disconnect()
+        this.button.remove()
+    }
+
+    private place (): void {
+        // Fullscreen can replace the whole tab bar. Observe just the hosts,
+        // never terminal output or the children of individual tabs.
+        this.observer.disconnect()
+        this.observer.observe(this.container, { childList: true })
+        const main = this.container.querySelector<HTMLElement>(':scope > .content.main')
+        const bar = main?.querySelector<HTMLElement>(':scope > .tab-bar')
+        const standalone = main?.querySelector<HTMLElement>(':scope > sidebar-plus-grouped-tabs')
+        if (main) {
+            this.observer.observe(main, { childList: true, attributes: true, attributeFilter: ['class'] })
+        }
+        // Keep a left edge even with right-hand vertical tabs, or no tab bar.
+        const target = main?.classList.contains('tabs-on-right') ? this.container : bar ?? standalone ?? this.container
+        const anchor = target === bar ? bar.querySelector(':scope > .tabs') : target.firstElementChild
+        if (this.button.parentElement !== target || (anchor !== this.button && this.button.nextElementSibling !== anchor)) {
+            target.insertBefore(this.button, anchor)
+        }
+        if (bar) {
+            this.observer.observe(bar, { childList: true })
+        }
     }
 }

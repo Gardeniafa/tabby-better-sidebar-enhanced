@@ -1,5 +1,6 @@
 import { ApplicationRef, ComponentRef, EnvironmentInjector, Injectable, NgZone, OnDestroy, createComponent } from '@angular/core'
-import { ConfigService, HostWindowService } from 'tabby-core'
+import { BaseTabComponent, ConfigService, HostWindowService } from 'tabby-core'
+import { SessionGroups } from './sessionGroups'
 import { SidebarPlusGroupedTabsComponent } from './components/groupedTabs.component'
 
 const GROUPED_TABS_CLASS = 'sidebar-plus-grouped-tabs'
@@ -10,6 +11,9 @@ export class SidebarPlusGroupedTabsService implements OnDestroy {
     private tabsRef: ComponentRef<SidebarPlusGroupedTabsComponent>|null = null
     private observer: MutationObserver|null = null
     private enabled = false
+    // Recreating the strip (e.g. a change of orientation) keeps live group
+    // overrides. Weak membership keys never hold a closed terminal open.
+    private readonly sessions = new SessionGroups<BaseTabComponent>()
 
     constructor (
         private appRef: ApplicationRef,
@@ -51,6 +55,7 @@ export class SidebarPlusGroupedTabsService implements OnDestroy {
             this.tabsRef = createComponent(SidebarPlusGroupedTabsComponent, {
                 environmentInjector: this.environmentInjector,
             })
+            this.tabsRef.instance.sessions = this.sessions
             this.appRef.attachView(this.tabsRef.hostView)
         }
         // 全屏切换只移动现有视图，保留标签归属和事件订阅。
@@ -95,7 +100,7 @@ export class SidebarPlusGroupedTabsService implements OnDestroy {
             return
         }
         // ready$ 发出时主内容区可能还没渲染，先监听稳定的窗口容器。
-        const container = document.querySelector('.window.h-100.d-flex')
+        const container = document.querySelector('.window.d-flex')
         if (!container) {
             return
         }

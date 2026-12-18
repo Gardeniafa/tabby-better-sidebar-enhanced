@@ -320,7 +320,7 @@ for ($i = 0; $i -lt 20; $i++) {
             return
         }
         await this.setEditorPath(resolvedPath)
-        this.notifications.notice(this.i18n.t('Editor remembered: {path} — change it in Settings → Better Sidebar', { path: resolvedPath }))
+        this.notifications.notice(this.i18n.t('Editor remembered: {path} — change it in Settings → Weave Sidebar', { path: resolvedPath }))
     }
 
     /**

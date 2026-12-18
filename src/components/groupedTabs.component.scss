@@ -2,52 +2,17 @@
 sidebar-plus-grouped-tabs {
     display: flex;
     align-items: stretch;
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
     height: 100%;
     overflow: hidden;
     -webkit-app-region: no-drag;
-
-    > .sp-sidebar-toggle {
-        display: none;
-        align-items: center;
-        justify-content: center;
-        flex: 0 0 32px;
-        padding: 0;
-        border: 0;
-        background-color: var(--theme-bg-more-2);
-        color: inherit;
-        cursor: pointer;
-
-        > svg {
-            width: 20px;
-            height: 20px;
-            fill: none;
-            stroke: currentColor;
-            stroke-width: 1.9;
-            stroke-linecap: round;
-            stroke-linejoin: round;
-        }
-
-        &:hover {
-            background-color: var(--theme-secondary);
-        }
-
-        &:focus-visible {
-            outline: 2px solid var(--theme-primary);
-            outline-offset: -2px;
-        }
-    }
 
     // 全屏隐藏原生标签栏时，直接占据内容区的一行。
     &.sp-fullscreen-tabs {
         flex: 0 0 var(--tabs-height, 38px);
         height: var(--tabs-height, 38px);
         width: 100%;
-
-        > .sp-sidebar-toggle {
-            display: inline-flex;
-        }
     }
 }
 
@@ -95,7 +60,7 @@ sidebar-plus-grouped-tabs {
     z-index: 0;
 }
 
-// 组名负责展开/收起和拖动，关闭按钮独立放置，避免嵌套按钮。
+// 组名可折叠和拖动，整组关闭放在右键菜单中。
 .sp-tab-group-label {
     position: relative;
     display: inline-flex;
@@ -121,7 +86,7 @@ sidebar-plus-grouped-tabs {
     display: inline-flex;
     align-items: center;
     height: 100%;
-    padding: 0 4px 0 8px;
+    padding: 0 9px;
     appearance: none;
     border: 0 !important;
     border-radius: inherit;
@@ -156,9 +121,11 @@ sidebar-plus-grouped-tabs {
 }
 
 .sp-tab-group-name {
-    flex: none;
-    overflow: visible;
-    text-overflow: clip;
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 2px;
+    font-weight: 400;
 }
 
 .sp-tab-group-tabs {
@@ -328,8 +295,7 @@ sidebar-plus-grouped-tabs {
     }
 }
 
-.sp-tab .sp-close,
-.sp-tab-group-close {
+.sp-tab .sp-close {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -369,22 +335,14 @@ sidebar-plus-grouped-tabs {
     height: 24px;
 }
 
-.sp-tab-group-close {
-    margin-right: 2px;
-}
-
-.sp-tab-group-close:disabled {
-    opacity: 0.4;
-    pointer-events: none;
-}
-
 // 拖动时保留清晰预览和占位，不使用模糊效果。
 .sp-tab.cdk-drag-preview {
     background: var(--theme-bg-more);
     color: var(--theme-fg);
     border-radius: 10px;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
-    opacity: 0.9;
+    opacity: .9;
+    pointer-events: none;
 }
 
 .sp-tab.cdk-drag-placeholder {
@@ -406,10 +364,8 @@ sidebar-plus-grouped-tabs {
     transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
 }
 
-.sp-tab.cdk-drag-animating,
-.sp-tab-group-tabs.cdk-drop-list-dragging .sp-tab:not(.cdk-drag-placeholder) {
-    transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
-}
+// Tab insertion is committed on release. Avoid animating back to the old slot.
+.sp-tab.cdk-drag-animating { transition: none; }
 
 // 标签悬浮卡片。
 .sp-tab-tooltip {
@@ -429,7 +385,6 @@ sidebar-plus-grouped-tabs {
     .sp-tab,
     .sp-tab-group-header,
     .sp-tab-group-label,
-    .sp-tab-group-close,
     .sp-tab .sp-close,
     .sp-tab.cdk-drag-animating,
     .sp-tab-group-tabs.cdk-drop-list-dragging .sp-tab:not(.cdk-drag-placeholder),
@@ -451,3 +406,127 @@ sidebar-plus-grouped-tabs {
     font-size: 11px;
     opacity: 0.65;
 }
+
+.sp-pure .sp-tab-group-name {
+    font-weight: 700;
+    font-style: italic;
+}
+.sp-tab-count {
+    font-variant-numeric: tabular-nums;
+    margin-left: 5px;
+    opacity: .8;
+}
+.sp-ungrouped .sp-tab.active {
+    border-color: transparent;
+}
+.sp-release-tab {
+    position: fixed;
+    z-index: 9998;
+    top: calc(var(--tabs-height) + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 10px 24px;
+    border: 1px dashed var(--theme-primary);
+    border-radius: 8px;
+    background: var(--theme-bg-more);
+    color: var(--theme-fg);
+    font-size: 13px;
+}
+.content.main:not(.tabs-on-top) .sp-release-tab {
+    top: auto;
+    bottom: calc(var(--tabs-height) + 8px);
+}
+
+.sp-group-editor {
+    position: fixed;
+    z-index: 10001;
+    width: min(276px, 96vw);
+    max-height: calc(100vh - 12px);
+    overflow: auto;
+    padding: 12px;
+    border: 1px solid var(--theme-secondary);
+    border-radius: 12px;
+    background: var(--theme-bg-more);
+    color: var(--theme-fg);
+    box-shadow: 0 8px 26px #0005;
+    font-size: 13px;
+    -webkit-app-region: no-drag;
+
+    .sp-swatches {
+        display: flex;
+        justify-content: space-between;
+        padding: 14px 3px 10px;
+        gap: 3px;
+        flex-wrap: wrap;
+        button, input[type=color] {
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border: none;
+            border-radius: 50%;
+            padding: 0;
+            cursor: pointer;
+        }
+        input[type=color] {
+            background: conic-gradient(#fa7878, #ffe089, #61ee9d, #7ac0ff, #b299ff, #fa7878);
+            &::-webkit-color-swatch-wrapper { padding: 5px; }
+            &::-webkit-color-swatch { border-radius: 50%; border: 0; }
+        }
+        [aria-pressed=true], button:hover, input:hover {
+            outline: 2px solid var(--theme-fg);
+            outline-offset: 2px;
+        }
+    }
+    .sp-menu-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 32px;
+        padding: 6px 8px;
+        margin: 0;
+        cursor: pointer;
+        background: transparent;
+        color: inherit;
+        text-align: left;
+        border: 0;
+        border-radius: 6px;
+        &:hover { background: var(--theme-secondary); }
+        input { margin: 0 2px; accent-color: var(--theme-primary); }
+    }
+    .sp-menu-divider { margin: 5px 0; border-top: 1px solid var(--theme-secondary); }
+    .sp-danger { color: var(--bs-danger, #ef7676); }
+}
+
+
+// Once the two names are in the hint, keep the target label unobstructed.
+body:has(.sp-tab[data-drop-action="stack"]) .sp-tab.cdk-drag-preview { opacity: 0; }
+
+.sp-release-tab {
+    text-align: center;
+    max-width: 94vw;
+    .sp-stack-names {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: .6rem;
+        margin-bottom: .35rem;
+        color: var(--theme-primary);
+        font-weight: 600;
+        i { font-size: .7rem; }
+        span {
+            max-width: min(13rem, 32vw);
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            overflow: hidden;
+        }
+    }
+}
+
+.sp-tab[data-drop-action="stack"] {
+    outline: 2px solid var(--theme-primary);
+    outline-offset: -2px;
+    background: color-mix(in srgb, var(--theme-primary) 32%, var(--theme-bg));
+}
+.sp-tab[data-drop-action="before"] { box-shadow: inset 3px 0 var(--theme-primary); }
+.sp-tab[data-drop-action="after"] { box-shadow: inset -3px 0 var(--theme-primary); }

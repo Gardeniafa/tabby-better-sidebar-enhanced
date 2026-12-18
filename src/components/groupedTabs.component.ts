@@ -1,10 +1,11 @@
 import './groupedTabs.component.scss'
-import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop'
+import { CdkDragDrop, CdkDragMove } from '@angular/cdk/drag-drop'
 import {
     ChangeDetectionStrategy,
     ChangeDetectorRef,
     Component,
     ElementRef,
+    HostListener,
     Inject,
     OnDestroy,
     OnInit,
@@ -21,16 +22,17 @@ import {
     ProfileGroup,
     ProfilesService,
     SplitTabComponent,
-    TAB_COLORS,
     TabContextMenuItemProvider,
 } from 'tabby-core'
-import { SidebarPlusVisibilityService } from '../visibility.service'
+import { SidebarPlusI18nService } from '../i18n'
+import { commonSource, groupPalette, SessionGroups, tabDropAction, UNGROUPED_ID, validColor } from '../sessionGroups'
 
 interface GroupedTabsView {
     id: string
     name: string
     color: string|null
     foreground: string|null
+    pure: boolean
     collapsed: boolean
     tabs: BaseTabComponent[]
 }
@@ -46,21 +48,10 @@ interface TabDragData {
     groupId: string
 }
 
-const UNGROUPED_ID = 'ungrouped'
 const COLLAPSED_STORAGE_KEY = 'sidebarPlusCollapsedTabGroups'
 const GROUP_ORDER_STORAGE_KEY = 'sidebarPlusTabGroupOrder'
 
-/**
- * 标签栏的文件夹分组视图。
- *
- * 替换 Tabby 原生 `.tabs` 条：每个侧边栏文件夹一个彩色标题，组内标签
- * 可以展开/收起。标签归属在第一次看到它时快照（tab → groupId），因此
- * 之后在侧边栏移动 profile 不会把已打开的标签改到别的组里。
- *
- * Tabby 没有导出 `TabHeaderComponent` 所在的 NgModule，插件模板里不能
- * 直接写 `<tab-header>`；这里按它的结构重画一份标签，行为（选中、关闭、
- * 重命名、右键菜单）由本组件自己接回 AppService/PlatformService。
- */
+// The strip is a view over live tabs. Profile groups are read-only inputs.
 @Component({
     selector: 'sidebar-plus-grouped-tabs',
     // Tabby load-time plugin bundles cannot fetch template/style files at
@@ -77,25 +68,27 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
     tooltipY = 0
 
     private subscriptions = new Subscription()
-    private tabGroupIds = new WeakMap<BaseTabComponent, string>()
+    sessions!: SessionGroups<BaseTabComponent>
+    palette: string[] = []
+    editor: { id: string, name: string, initial: string, color: string, x: number, y: number }|null = null
     private tabStates = new Map<BaseTabComponent, TabRuntimeState>()
-    private groupMeta = new Map<string, PartialProfileGroup<ProfileGroup>>()
-    private groupOrder = new Map<string, number>()
     private groupOrderOverride: string[] = []
     private collapsedIds = new Set<string>()
+    private editingNewGroup: string|null = null
     private refreshQueued = false
     private refreshToken = 0
     private destroyed = false
     private tooltipTimer: number|null = null
     private scrollFrame: number|null = null
     private dragging = false
+    draggingTab = false
     private groupDragClickBlockedUntil = 0
     private contextMenuProviders: TabContextMenuItemProvider[]
 
     constructor (
         public app: AppService,
         public config: ConfigService,
-        public sidebarVisibility: SidebarPlusVisibilityService,
+        private i18n: SidebarPlusI18nService,
         private profilesService: ProfilesService,
         private platform: PlatformService,
         private cdr: ChangeDetectorRef,
@@ -108,7 +101,6 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
     }
 
     ngOnInit (): void {
-        this.subscriptions.add(this.sidebarVisibility.changed.subscribe(() => this.cdr.markForCheck()))
         this.subscriptions.add(this.app.tabsChanged$.subscribe(() => this.scheduleRefresh()))
         // 选中状态变了不需要重建分组，但 OnPush 视图要重新检查。
         this.subscriptions.add(this.app.activeTabChange$.subscribe(tab => {
@@ -162,9 +154,12 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         }
     }
 
-    async onGroupClose (event: MouseEvent, group: GroupedTabsView): Promise<void> {
-        event.preventDefault()
-        event.stopPropagation()
+    async closeGroup (): Promise<void> {
+        const group = this.groups.find(g => g.id === this.editor?.id)
+        this.editor = null
+        if (!group) {
+            return
+        }
         this.hideTooltip()
         if (this.closingGroupIds.has(group.id)) {
             return
@@ -173,7 +168,7 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         try {
             // 使用点击时的快照，逐个保留会话关闭确认；取消后停止关闭后续标签。
             for (const tab of [...group.tabs]) {
-                if (this.destroyed) {
+                if (this.destroyed || this.sessions.idOf(tab) !== group.id || !this.app.tabs.includes(tab)) {
                     break
                 }
                 await this.app.closeTab(tab, true, true)
@@ -194,20 +189,7 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
     }
 
     get allowCrossGroupDrag (): boolean {
-        return this.config.store.sidebarPlus?.groupTabsCrossGroupDrag ?? false
-    }
-
-    /**
-     * 只有打开“跨组拖动”时，各组的 cdkDropList 才互相连接；
-     * 否则拖拽连目标组都进不去，不会出现落点后又弹回去的错觉。
-     */
-    connectedGroupListIds (currentGroupId: string): string[] {
-        if (!this.allowCrossGroupDrag) {
-            return []
-        }
-        return this.groups
-            .filter(group => group.id !== currentGroupId && !group.collapsed)
-            .map(group => `sp-group-${group.id}`)
+        return this.config.store.sidebarPlus?.groupTabsCrossGroupDrag ?? true
     }
 
     onGroupHeaderKeyDown (event: KeyboardEvent, group: GroupedTabsView): void {
@@ -232,17 +214,60 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
     }
 
     onTabDragStarted (): void {
+        this.draggingTab = true
         this.dragging = true
         this.hideTooltip()
     }
 
+    stacking: { source: BaseTabComponent, target: BaseTabComponent }|null = null
+    private dropMarker: HTMLElement|null = null
+
+    // Keep the inner CDK lists stationary. A moving placeholder would swap
+    // out the target under the pointer before the user could release it.
+    private tabTarget (source: TabDragData, point: { x: number, y: number }) {
+        const element = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('.sp-tab')
+        if (!element || !this.host.nativeElement.contains(element)) {
+            return null
+        }
+        const id = element.closest<HTMLElement>('.sp-tab-group')?.dataset.groupId
+        if (!id || this.closingGroupIds.has(id) || (id !== source.groupId && !this.allowCrossGroupDrag)) {
+            return null
+        }
+        const target = this.app.tabs[Number(element.dataset.tabIndex)]
+        if (!target || target === source.tab) {
+            return null
+        }
+        const rect = element.getBoundingClientRect()
+        const action = tabDropAction((point.x - rect.left) / rect.width, this.allowCrossGroupDrag && id === UNGROUPED_ID)
+        return { id, target, action, element }
+    }
+
+    onTabDragMoved (event: CdkDragMove<TabDragData>): void {
+        const position = 'touches' in event.event ? event.event.touches[0] : event.event
+        const hit = this.tabTarget(event.source.data, { x: position.clientX, y: position.clientY })
+        if (this.dropMarker && this.dropMarker !== hit?.element) {
+            delete this.dropMarker.dataset.dropAction
+        }
+        this.dropMarker = hit?.element ?? null
+        this.stacking = hit?.action === 'stack' ? { source: event.source.data.tab, target: hit.target } : null
+        if (hit) {
+            hit.element.dataset.dropAction = hit.action
+        }
+    }
+
     onTabDragEnded (): void {
+        if (this.dropMarker) {
+            delete this.dropMarker.dataset.dropAction
+            this.dropMarker = null
+        }
+        this.stacking = null
+        this.draggingTab = false
         this.dragging = false
     }
 
     /** 从侧边栏、活动会话或快捷键选中一个被收起的标签时，把它的组展开。 */
     private expandGroupOf (tab: BaseTabComponent): void {
-        const groupId = this.tabGroupIds.get(tab)
+        const groupId = this.sessions.idOf(tab)
         if (!groupId) {
             return
         }
@@ -263,7 +288,30 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         this.hideTooltip()
         event.preventDefault()
         event.stopPropagation()
-        const items = await this.buildContextMenu(tab)
+        const current = this.sessions.idOf(tab)
+        const submenu: MenuItemOptions[] = [{
+            label: this.i18n.t('New session group'),
+            click: () => {
+                if (this.app.tabs.includes(tab)) {
+                    this.editingNewGroup = this.sessions.create(tab)
+                    this.scheduleRefresh()
+                }
+            },
+        }]
+        for (const group of this.groups) {
+            if (group.id !== UNGROUPED_ID && group.id !== current) {
+                submenu.push({ label: group.name, click: () => this.moveTab(tab, group.id) })
+            }
+        }
+        const items: MenuItemOptions[] = [{ label: this.i18n.t('Add to group'), submenu }]
+        if (current && current !== UNGROUPED_ID) {
+            items.push({ label: this.i18n.t('Remove from group'), click: () => this.moveTab(tab, UNGROUPED_ID) })
+        }
+        items.push({
+            label: this.i18n.t('Automatically group new sessions'),
+            type: 'checkbox', checked: this.autoGroup,
+            click: () => this.setAutoGroup(!this.autoGroup),
+        }, { type: 'separator' }, ...await this.buildContextMenu(tab))
         if (!this.destroyed) {
             await this.platform.popupContextMenu(items, event)
         }
@@ -309,7 +357,7 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
     /** 悬停后在标签下方显示完整标题，拖动期间不弹出。 */
     onTabMouseEnter (event: MouseEvent, tab: BaseTabComponent): void {
         this.hideTooltip()
-        if (this.dragging) {
+        if (this.dragging || this.editor) {
             return
         }
         const target = event.currentTarget as HTMLElement
@@ -317,7 +365,7 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
             this.tooltipTimer = null
             const rect = target.getBoundingClientRect()
             this.tooltipX = Math.max(150, Math.min(window.innerWidth - 150, rect.left + rect.width / 2))
-            this.tooltipY = rect.bottom + 8
+            this.tooltipY = rect.bottom + 72 < window.innerHeight ? rect.bottom + 8 : Math.max(4, rect.top - 64)
             this.tooltipTab = tab
             this.cdr.markForCheck()
         }, 650)
@@ -353,29 +401,136 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
      * 固定标签由 Tabby 的 `moveTabToIndex` 自行夹取边界。
      */
     onTabDrop (event: CdkDragDrop<string>): void {
-        this.hideTooltip()
-        if (!event.isPointerOverContainer) {
+        const { tab, groupId } = event.item.data as TabDragData
+        // Headers (including collapsed groups) and the release target are
+        // outside CDK's inner lists. Resolve those hits before the list index.
+        const point = event.dropPoint
+        const hit = document.elementFromPoint(point.x, point.y)
+        const header = hit?.closest<HTMLElement>('.sp-tab-group-label')
+        const headerId = header?.parentElement?.dataset.groupId
+        if (this.allowCrossGroupDrag && headerId) {
+            this.moveTab(tab, headerId)
+        } else if (this.allowCrossGroupDrag && hit?.closest('.sp-release-tab')) {
+            this.moveTab(tab, UNGROUPED_ID)
+        } else {
+            const drop = this.tabTarget({ tab, groupId }, point)
+            if (!drop || !this.app.tabs.includes(tab)) {
+                return
+            }
+            const tabs = this.groups.find(g => g.id === drop.id)?.tabs.filter(t => t !== tab) ?? []
+            const at = tabs.indexOf(drop.target)
+            if (at < 0) {
+                return
+            }
+            if (drop.action === 'stack') {
+                const id = this.sessions.create(drop.target)
+                this.sessions.move(tab, id)
+                this.editingNewGroup = id
+                const order = this.groups.flatMap(g => g.tabs).filter(t => t !== tab)
+                order.splice(order.indexOf(drop.target) + 1, 0, tab)
+                this.applyTabOrder(order)
+            } else {
+                this.moveTab(tab, drop.id, at + Number(drop.action === 'after'))
+            }
+        }
+    }
+
+    private moveTab (tab: BaseTabComponent, id: string, index?: number): void {
+        if (!this.app.tabs.includes(tab) || this.closingGroupIds.has(id)) {
             return
         }
-        const dragData = event.item.data as TabDragData
-        const tab = dragData.tab
-        const targetGroupId = event.container.data
-        if (targetGroupId !== dragData.groupId && !this.allowCrossGroupDrag) {
+        const target = this.groups.find(g => g.id === id)
+        if (!target && id !== UNGROUPED_ID) {
             return
         }
-        if (targetGroupId !== dragData.groupId) {
-            this.tabGroupIds.set(tab, targetGroupId)
-        }
-
-        const targetTabs = (this.groups.find(group => group.id === targetGroupId)?.tabs ?? [])
-            .filter(candidate => candidate !== tab)
-        targetTabs.splice(event.currentIndex, 0, tab)
-
+        this.sessions.move(tab, id)
+        this.expandGroupOf(tab)
         const order: BaseTabComponent[] = []
         for (const group of this.groups) {
-            order.push(...(group.id === targetGroupId ? targetTabs : group.tabs.filter(candidate => candidate !== tab)))
+            const tabs = group.tabs.filter(t => t !== tab)
+            if (group === target) {
+                tabs.splice(index ?? tabs.length, 0, tab)
+            }
+            order.push(...tabs)
+        }
+        if (!target) {
+            order.push(tab)
         }
         this.applyTabOrder(order)
+        this.scheduleActiveTabScroll()
+    }
+
+    get autoGroup (): boolean {
+        return this.config.store.sidebarPlus.autoGroupNewSessions ?? true
+    }
+
+    setAutoGroup (value: boolean): void {
+        this.config.store.sidebarPlus.autoGroupNewSessions = value
+        void this.config.save()
+    }
+
+    openEditor (event: MouseEvent, group: GroupedTabsView): void {
+        event.preventDefault()
+        event.stopPropagation()
+        this.hideTooltip()
+        this.editGroup(event.currentTarget as HTMLElement, group)
+    }
+
+    private editGroup (element: HTMLElement, group: GroupedTabsView): void {
+        const rect = element.getBoundingClientRect()
+        this.editor = {
+            id: group.id, name: group.name, initial: group.name, color: group.color!,
+            x: Math.max(6, Math.min(rect.left, window.innerWidth - 284)),
+            y: rect.bottom + 272 <= window.innerHeight ? rect.bottom + 6 : Math.max(6, rect.top - 272),
+        }
+        this.cdr.detectChanges()
+        window.requestAnimationFrame(() => {
+            const input = this.host.nativeElement.querySelector<HTMLInputElement>('.sp-group-editor input[type=text]')
+            input?.focus({ preventScroll: true })
+            input?.select()
+        })
+    }
+
+    @HostListener('document:mousedown', ['$event'])
+    dismissEditor (event: MouseEvent): void {
+        if (this.editor && !(event.target as Element).closest('.sp-group-editor')) {
+            this.commitName()
+            this.editor = null
+        }
+    }
+
+    submitName (event: KeyboardEvent): void {
+        if (!event.isComposing) {
+            event.preventDefault()
+            this.commitName()
+            this.editor = null
+        }
+    }
+
+    commitName (): void {
+        const editor = this.editor
+        if (editor && editor.name.trim() && editor.name.trim() !== editor.initial) {
+            this.sessions.rename(editor.id, editor.name)
+            editor.initial = editor.name = editor.name.trim()
+            this.scheduleRefresh()
+        }
+    }
+
+    setGroupColor (color?: string): void {
+        if (!this.editor) {
+            return
+        }
+        this.sessions.recolor(this.editor.id, color)
+        this.scheduleRefresh()
+    }
+
+    dissolveGroup (): void {
+        const group = this.groups.find(g => g.id === this.editor?.id)
+        this.editor = null
+        for (const tab of group?.tabs ?? []) {
+            this.sessions.move(tab, UNGROUPED_ID)
+        }
+        this.scheduleRefresh()
     }
 
     onTabKeyDown (event: KeyboardEvent, group: GroupedTabsView, tab: BaseTabComponent): void {
@@ -392,10 +547,6 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         } else {
             this.navigateTabStrip(event)
         }
-    }
-
-    canEnterTabGroup = (drag: CdkDrag<TabDragData>, drop: CdkDropList<string>): boolean => {
-        return drag.data.groupId === drop.data || this.allowCrossGroupDrag
     }
 
     canCloseTab (tab: BaseTabComponent): boolean {
@@ -463,7 +614,7 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         const token = ++this.refreshToken
         let meta: PartialProfileGroup<ProfileGroup>[]
         try {
-            meta = await this.profilesService.getProfileGroups({ includeNonUserGroup: true })
+            meta = await this.profilesService.getProfileGroups()
         } catch (error) {
             if (!this.destroyed) {
                 console.error('[tabby-better-sidebar] Could not read profile groups for the tab bar:', error)
@@ -474,110 +625,76 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         if (token !== this.refreshToken) {
             return
         }
-        this.groupMeta = new Map(meta.map(group => [group.id, group]))
-        this.groupOrder = new Map(meta.map((group, index) => [group.id, index]))
-
+        const profiles = new Map(meta.map(g => [g.id, g]))
+        const saved = new Map<string, string>((this.config.store.profiles ?? []).map(p => [p.id, p.group]))
         const activeTab = this.app.activeTab
         const revealActiveTab = activeTab && !this.tabStates.has(activeTab)
-        const tabsByGroup = new Map<string, BaseTabComponent[]>()
+        const sources = new Map<BaseTabComponent, string|null|undefined>()
         for (const tab of this.app.tabs) {
-            const groupId = this.groupIdFor(tab)
-            const tabs = tabsByGroup.get(groupId) ?? []
-            tabs.push(tab)
-            tabsByGroup.set(groupId, tabs)
+            const panes = tab instanceof SplitTabComponent ? tab.getAllTabs() : [tab]
+            sources.set(tab, commonSource(panes.map(pane => {
+                const profile = (pane as { profile?: { id?: string, group?: string } }).profile
+                const id = profile?.id && saved.has(profile.id) ? saved.get(profile.id) : profile?.group
+                return id && profiles.has(id) ? id : null
+            })))
             this.ensureTabState(tab)
         }
         this.pruneTabStates(new Set(this.app.tabs))
-
-        const groups: GroupedTabsView[] = []
-        for (const [id, tabs] of tabsByGroup) {
-            const group = this.groupMeta.get(id)
-            const color = id === UNGROUPED_ID ? '#8a8d91' : (group?.color ?? null)
-            groups.push({
-                id,
-                name: group?.name ?? (id === UNGROUPED_ID ? 'Ungrouped' : id),
-                color,
-                foreground: null,
-                collapsed: this.collapsedIds.has(id),
-                tabs,
-            })
-        }
-
-        groups.sort((a, b) => {
-            // 手动拖过整组之后，本机的组顺序优先；没拖过的组按侧边栏顺序。
-            const overrideA = this.groupOrderOverride.indexOf(a.id)
-            const overrideB = this.groupOrderOverride.indexOf(b.id)
-            if (overrideA !== -1 || overrideB !== -1) {
-                if (overrideA === -1) {
-                    return 1
-                }
-                if (overrideB === -1) {
-                    return -1
-                }
-                return overrideA - overrideB
+        this.palette = groupPalette(this.config.store.sidebarPlus.sessionGroupPalette)
+        const groups = this.sessions.sync(sources, this.autoGroup).map(entry => {
+            const loose = entry.id === UNGROUPED_ID
+            const profile = profiles.get(entry.pureId)
+            const color = loose ? null : entry.color ?? (validColor(profile?.color)
+                ? profile.color : this.palette[entry.slot % this.palette.length])
+            return {
+                id: entry.id, tabs: entry.tabs, color,
+                foreground: color ? this.groupForeground(color) : null,
+                name: loose ? '' : entry.customName ?? profile?.name ?? (entry.tabs.length === 1 && !sources.get(entry.tabs[0])
+                    ? this.i18n.t('Session group') : this.i18n.t('Mixed group')),
+                pure: !!profile,
+                collapsed: !loose && this.collapsedIds.has(entry.id),
             }
-            const orderA = this.groupOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER
-            const orderB = this.groupOrder.get(b.id) ?? Number.MAX_SAFE_INTEGER
-            return orderA - orderB || a.name.localeCompare(b.name)
         })
-
-        // 没有显式设置颜色的文件夹按侧边栏里的先后取色，顺序稳定，
-        // 增删其他组时不会把已有的颜色洗牌。
-        const palette = TAB_COLORS
-            .map(entry => entry.value)
-            .filter((value): value is string => typeof value === 'string')
-        for (const group of groups) {
-            if (!group.color && group.id !== UNGROUPED_ID) {
-                const index = this.groupOrder.get(group.id) ?? 0
-                group.color = palette[index % palette.length]
+        const rank = (id: string) => {
+            const index = this.groupOrderOverride.indexOf(id)
+            return index === -1 ? Number.MAX_SAFE_INTEGER : index
+        }
+        groups.sort((a, b) => rank(a.id) - rank(b.id))
+        const live = new Set(groups.map(g => g.id))
+        for (const id of this.collapsedIds) {
+            if (!live.has(id)) {
+                this.collapsedIds.delete(id)
+                this.saveCollapsed()
             }
-            group.foreground = group.color ? this.groupForeground(group.color) : null
+        }
+        if (this.editor) {
+            const edited = groups.find(g => g.id === this.editor.id)
+            if (edited) {
+                this.editor.color = edited.color
+            } else {
+                this.editor = null
+            }
         }
 
         this.groups = groups
+        this.groupOrderOverride = this.groupOrderOverride.filter(id => live.has(id) || !id.startsWith('session-'))
         // 新标签选中事件可能早于分组刷新，归属确定后补做展开。
         if (revealActiveTab) {
             this.expandGroupOf(activeTab)
             this.scheduleActiveTabScroll()
         }
-        this.cdr.markForCheck()
-    }
-
-    /**
-     * 标签第一次出现时记下它属于哪个文件夹，随后一直沿用。
-     * 拆分的标签取第一个带 profile 的面板。
-     */
-    private groupIdFor (tab: BaseTabComponent): string {
-        const cached = this.tabGroupIds.get(tab)
-        if (cached) {
-            // 文件夹被删掉后，已经缓存的归属也要退回“未分组”。
-            if (cached === UNGROUPED_ID || this.groupMeta.has(cached)) {
-                return cached
-            }
-            this.tabGroupIds.set(tab, UNGROUPED_ID)
-            return UNGROUPED_ID
-        }
-
-        let groupId = (tab as unknown as { profile?: { group?: string } }).profile?.group
-        const isSplit = tab instanceof SplitTabComponent
-        if (!groupId && isSplit) {
-            for (const pane of tab.getAllTabs()) {
-                groupId = (pane as unknown as { profile?: { group?: string } }).profile?.group
-                if (groupId) {
-                    break
-                }
+        // Tabby can emit tabsChanged$ outside Angular. The async profile read
+        // is already outside the original check. Draw this OnPush view now.
+        this.cdr.detectChanges()
+        if (this.editingNewGroup) {
+            const index = groups.findIndex(g => g.id === this.editingNewGroup)
+            this.editingNewGroup = null
+            const button = this.host.nativeElement.querySelectorAll<HTMLElement>('.sp-tab-group')[index]?.querySelector<HTMLElement>('.sp-tab-group-header')
+            if (button) {
+                button.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+                this.editGroup(button, groups[index])
             }
         }
-        // 空的拆分标签还没有面板，等面板加进来（tabsChanged$ 会再触发）再归属。
-        if (!groupId && isSplit && tab.getAllTabs().length === 0) {
-            return UNGROUPED_ID
-        }
-        if (!groupId || !this.groupMeta.has(groupId)) {
-            groupId = UNGROUPED_ID
-        }
-
-        this.tabGroupIds.set(tab, groupId)
-        return groupId
     }
 
     /** 每个标签的进度、活动点和标题变化只订阅一次，避免模板 async 反复重订阅。 */
@@ -635,7 +752,7 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
     }
 
     private saveGroupOrder (): void {
-        window.localStorage.setItem(GROUP_ORDER_STORAGE_KEY, JSON.stringify(this.groupOrderOverride))
+        window.localStorage.setItem(GROUP_ORDER_STORAGE_KEY, JSON.stringify(this.groupOrderOverride.filter(id => !id.startsWith('session-'))))
     }
 
     private moveGroupToIndex (groupId: string, targetIndex: number): void {
@@ -652,7 +769,7 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         order.splice(boundedIndex, 0, groupId)
         this.groupOrderOverride = order
         this.saveGroupOrder()
-        this.scheduleRefresh()
+        this.applyTabOrder(order.flatMap(id => this.groups.find(g => g.id === id)!.tabs))
     }
 
     private moveGroupBy (groupId: string, offset: number): void {
@@ -686,6 +803,8 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
                 order.push(candidate)
             }
         }
+        // Respect Tabby's pinned prefix even when a group spans both regions.
+        order = order.filter(t => this.app.tabs.includes(t)).sort((a, b) => Number(!!b.effectivelyPinned) - Number(!!a.effectivelyPinned))
         for (let target = 0; target < order.length; target++) {
             if (this.app.tabs[target] !== order[target]) {
                 this.app.moveTabToIndex(order[target], target)

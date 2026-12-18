@@ -45,36 +45,46 @@ sidebar-plus-sftp-browser .sftp-favorites-button .fa-star.fas {
     color: #e8b923;
 }
 
+sidebar-plus-sftp-browser .sftp-path-row {
+    flex: none;
+    margin: 0 .1rem;
+    min-width: 0;
+    background-color: color-mix(in srgb, var(--theme-secondary) 52%, transparent);
+    border-radius: .25rem;
+
+    input { min-width: 0; }
+}
+
+sidebar-plus-sftp-browser .sftp-toolbar { flex-wrap: wrap; }
+
 sidebar-plus-sftp-browser .sftp-breadcrumb {
     min-width: 0;
     overflow-x: auto;
+    overscroll-behavior-x: contain;
     white-space: nowrap;
-    font-size: .75rem;
-    // Horizontal scrollbars in a 300px sidebar eat a row of pixels for no
-    // benefit — the path is draggable and editable from the pencil button.
-    scrollbar-width: none;
-
-    &::-webkit-scrollbar {
-        display: none;
-    }
+    font-size: .8rem;
+    line-height: 1.5;
+    padding: .28rem .45rem;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--theme-fg) 40%, transparent) transparent;
+    cursor: text;
 
     .crumb {
         cursor: pointer;
-        opacity: .75;
+        opacity: .8;
+        color: inherit;
+        text-decoration: none;
 
         &:hover {
             opacity: 1;
             text-decoration: underline;
         }
-
-        &::after {
+        &:first-child { margin-right: .2rem; }
+        &:last-child { opacity: 1; font-weight: 600; }
+        &:not(:first-child):not(:last-child)::after {
             content: '/';
-            opacity: .4;
-            margin: 0 .15rem;
-        }
-
-        &:last-child::after {
-            content: '';
+            opacity: .6;
+            margin: 0 .2rem;
         }
     }
 }
@@ -88,8 +98,9 @@ sidebar-plus-sftp-browser .sftp-breadcrumb {
 sidebar-plus-sftp-browser .sftp-body {
     flex: 1 1 auto;
     min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--theme-fg) 40%, transparent) transparent;
     padding: 0;
     margin: 0 .1rem .25rem;
     border: 1px solid var(--theme-secondary);
@@ -117,8 +128,10 @@ sidebar-plus-sftp-browser .sftp-row {
     // grid-template-columns comes from the component: the tracks depend on
     // which columns the user kept.
     display: grid;
-    gap: .25rem;
-    padding: 0 .3rem;
+    grid-template-columns: var(--sftp-columns);
+    // Included in gridLayout.minimum together with the 1.15rem icon.
+    gap: .1rem;
+    padding: 0 .18rem;
     align-items: center;
     font-size: .75rem;
     line-height: 1.4;
@@ -147,6 +160,11 @@ sidebar-plus-sftp-browser .sftp-row {
         min-width: 0;
         overflow: hidden;
         white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .sftp-file-name {
+        overflow: hidden;
         text-overflow: ellipsis;
     }
 
@@ -312,6 +330,36 @@ sidebar-plus-sftp-browser .sftp-header-row {
         background-color: var(--theme-bg);
     }
 
+    .cell-name, .cell-value {
+        position: relative;
+        padding-right: 7px;
+    }
+
+    .sftp-col-caption {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .sftp-col-grip {
+        position: absolute;
+        inset: 0 0 0 auto;
+        width: 7px;
+        cursor: col-resize;
+        touch-action: none;
+        &::after {
+            content: '';
+            position: absolute;
+            inset: 20% 2px 20% auto;
+            width: 1px;
+            background: currentColor;
+            opacity: .4;
+        }
+        &:hover::after, &:active::after, &:focus-visible::after {
+            width: 3px;
+            opacity: 1;
+        }
+    }
+
     .cell-value {
         font-family: inherit;
         opacity: 1;
@@ -409,4 +457,41 @@ sidebar-plus-sftp-browser .sftp-row.sftp-drag-source:hover {
 // already shows where the keyboard is.
 sidebar-plus-sftp-browser:focus {
     outline: none;
+}
+
+sidebar-plus-sftp-browser .sftp-display-menu {
+    width: max-content;
+    min-width: min(20rem, calc(100vw - 12px));
+    max-width: calc(100vw - 12px);
+    max-height: calc(100vh - 46px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: .5rem .35rem;
+    border-radius: .45rem;
+
+    .menu-title { opacity: 1; font-weight: 600; font-size: .72rem; }
+    .menu-item { gap: .4rem; margin: 0; padding: .28rem .6rem; border-radius: .25rem; }
+    input { margin: 0; accent-color: var(--theme-primary); cursor: inherit; }
+    button { background: transparent; border: none; }
+    .reset-widths { color: var(--theme-primary); font-size: .75rem; padding: 0; }
+    .reset-widths:hover { text-decoration: underline; }
+    .sftp-column-list {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .sftp-sort-list {
+        display: flex;
+        gap: .2rem;
+        > button { flex: 1; justify-content: center; }
+        .is-sorted { color: var(--theme-primary); background: var(--theme-secondary); }
+    }
+    .sftp-format {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: .2rem .6rem;
+        margin: 0;
+        gap: 1rem;
+        select { font-size: .75rem; width: 12rem; }
+    }
 }

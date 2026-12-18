@@ -5,6 +5,7 @@ import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
 import { ConfigService } from 'tabby-core'
 import { ConfirmModalComponent } from './confirmModal.component'
 import { BETTER_PANEL_EMBEDDED } from '../betterPanel'
+import { DEFAULT_PALETTE, groupPalette, validColor } from '../sessionGroups'
 import { SidebarSnippet } from '../configProvider'
 import { SidebarPlusEditorService } from '../editorLauncher.service'
 import { hostSupports } from '../hostCompat'
@@ -147,7 +148,7 @@ export class SidebarPlusSettingsTabComponent {
     get lblGroupTabsDesc (): string { return this.i18n.t('Enabled by default; turn off to restore the native Tabby tab bar.') }
     get lblCrossGroupDrag (): string { return this.i18n.t('Allow dragging tabs between groups') }
     get lblCrossGroupDragHint (): string { return this.i18n.t('Off keeps a tab inside its own group.') }
-    get lblCrossGroupDragDesc (): string { return this.i18n.t('On: dropping a tab on another group changes its folder attribution.') }
+    get lblCrossGroupDragDesc (): string { return this.i18n.t('Moving a tab leaves the saved profile unchanged.') }
     get lblWrapNames (): string { return this.i18n.t('Wrap long names') }
     get lblWrapNamesHint (): string { return this.i18n.t('With two lines at most, the full name stays in the tooltip.') }
     get lblWrapOff (): string { return this.i18n.t('No, one line') }
@@ -532,8 +533,51 @@ export class SidebarPlusSettingsTabComponent {
         await this.config.save()
     }
 
+    get lblAutoGroup (): string { return this.i18n.t('Automatically group new sessions') }
+    get lblAutoGroupDesc (): string { return this.i18n.t('New sessions join their Tabby profile group. Open tabs stay in place.') }
+    get lblPalette (): string { return this.i18n.t('Group colors') }
+    get lblResetPalette (): string { return this.i18n.t('Reset colors') }
+    get lblFollowDirectory (): string { return this.i18n.t('Follow terminal directory') }
+    get lblFollowDirectoryDesc (): string { return this.i18n.t('All SSH hosts share this switch. The shell must report its directory via OSC 7 or OSC 1337.') }
+
+    get autoGroup (): boolean {
+        return this.config.store.sidebarPlus.autoGroupNewSessions ?? true
+    }
+
+    async setAutoGroup (value: boolean): Promise<void> {
+        this.config.store.sidebarPlus.autoGroupNewSessions = value
+        await this.config.save()
+    }
+
+    get palette (): string[] {
+        return groupPalette(this.config.store.sidebarPlus.sessionGroupPalette)
+    }
+
+    async editPalette (index: number, value: string): Promise<void> {
+        const colors = this.palette
+        if (validColor(value)) {
+            colors[index] = value
+            this.config.store.sidebarPlus.sessionGroupPalette = colors
+            await this.config.save()
+        }
+    }
+
+    async resetPalette (): Promise<void> {
+        this.config.store.sidebarPlus.sessionGroupPalette = [...DEFAULT_PALETTE]
+        await this.config.save()
+    }
+
+    get followDirectory (): boolean {
+        return this.config.store.sidebarPlus.sftpFollowTerminal ?? false
+    }
+
+    async setFollowDirectory (value: boolean): Promise<void> {
+        this.config.store.sidebarPlus.sftpFollowTerminal = value
+        await this.config.save()
+    }
+
     get groupTabsCrossGroupDrag (): boolean {
-        return this.config.store.sidebarPlus?.groupTabsCrossGroupDrag ?? false
+        return this.config.store.sidebarPlus?.groupTabsCrossGroupDrag ?? true
     }
 
     async setGroupTabsCrossGroupDrag (value: boolean): Promise<void> {

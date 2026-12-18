@@ -2,7 +2,9 @@ import { NgModule } from '@angular/core'
 import { CommonModule } from '@angular/common'
 import { FormsModule } from '@angular/forms'
 import { DragDropModule } from '@angular/cdk/drag-drop'
-import TabbyCoreModule, { CommandProvider, ConfigProvider, HotkeyProvider } from 'tabby-core'
+import TabbyCoreModule, { ConfigProvider, HotkeyProvider } from 'tabby-core'
+import { TerminalDecorator } from 'tabby-terminal'
+import { DirectoryDecorator } from './directory.decorator'
 import { SettingsTabProvider } from 'tabby-settings'
 
 import { SidebarPlusTreeComponent } from './components/sidebarTree.component'
@@ -26,7 +28,6 @@ import { SidebarPlusConfigProvider } from './configProvider'
 import { SidebarPlusSettingsTabProvider } from './settings'
 import { SidebarPlusMountService } from './mount.service'
 import { SidebarPlusHotkeyProvider, SidebarPlusHotkeyService } from './hotkeys'
-import { SidebarPlusToolbarCommandProvider } from './toolbar'
 import { SidebarPlusTempFilesService } from './tempFiles.service'
 import { SidebarPlusI18nService } from './i18n'
 import { BetterPanelContribution, SIDEBAR_PANEL_TOKEN } from './betterPanel'
@@ -38,7 +39,7 @@ import { BetterPanelContribution, SIDEBAR_PANEL_TOKEN } from './betterPanel'
  */
 const SIDEBAR_PANEL_CONTRIBUTION: BetterPanelContribution = {
     id: 'sidebar',
-    title: 'Better Sidebar',
+    title: 'Weave Sidebar',
     hostWeight: 10,
     componentType: SidebarPlusSettingsTabComponent,
 }
@@ -51,10 +52,10 @@ const SIDEBAR_PANEL_CONTRIBUTION: BetterPanelContribution = {
         TabbyCoreModule,
     ],
     providers: [
+        { provide: TerminalDecorator, useClass: DirectoryDecorator, multi: true },
         { provide: ConfigProvider, useClass: SidebarPlusConfigProvider, multi: true },
         { provide: SettingsTabProvider, useClass: SidebarPlusSettingsTabProvider, multi: true },
         { provide: HotkeyProvider, useClass: SidebarPlusHotkeyProvider, multi: true },
-        { provide: CommandProvider, useClass: SidebarPlusToolbarCommandProvider, multi: true },
         { provide: SIDEBAR_PANEL_TOKEN, useValue: SIDEBAR_PANEL_CONTRIBUTION },
     ],
     declarations: [

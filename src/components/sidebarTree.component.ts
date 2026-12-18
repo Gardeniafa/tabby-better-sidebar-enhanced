@@ -1,7 +1,7 @@
 import './sidebarTree.component.scss'
 // Shown in the footer bar. Imported from package.json (resolveJsonModule) so it
 // tracks the real version at every bump rather than a hand-kept copy.
-import { version as PLUGIN_VERSION } from '../../package.json'
+import pluginManifest from '../../package.json'
 import FuzzySearch from 'fuzzy-search'
 import { merge, Subscription, timer } from 'rxjs'
 import { CdkDragDrop, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop'
@@ -52,6 +52,7 @@ import { SidebarPlusI18nService } from '../i18n'
 import { SidebarPlusSnippetsService } from '../snippets.service'
 import { SidebarPlusNoticesService } from '../notices.service'
 import { FOCUS_FILTER_HOTKEY, TOGGLE_SIDEBAR_HOTKEY } from '../hotkeys'
+import { SidebarTogglePosition } from '../toolbar'
 import { SidebarPlusVisibilityService } from '../visibility.service'
 import { SidebarPlusSftpViewService } from '../sftpView.service'
 import { PingState, SidebarPlusPingService } from '../ping.service'
@@ -171,9 +172,9 @@ interface ActiveSession {
 })
 export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChecked {
     /** Shown in the footer bar next to the plugin name. */
-    readonly pluginVersion = PLUGIN_VERSION
+    readonly pluginVersion = pluginManifest.version
     /** Footer links. Constants rather than template literals: the template must not compute (piège #54). */
-    readonly repositoryUrl = 'https://github.com/Hao-World/tabby-better-sidebar-mod'
+    readonly repositoryUrl = pluginManifest.homepage
     readonly authorUrl = 'https://github.com/Hao-World'
     profileGroups: PartialProfileGroup<ProfileGroup>[] = []
     /** What the template renders: `baseRootGroups`, narrowed to the open profiles while the "Actifs" tab is on — see setRootGroups(). */
@@ -202,6 +203,8 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
      * Optional on purpose: it lives under `*ngIf='!sftpMode'`, so it is simply
      * absent while the sidebar shows the SFTP view.
      */
+    @ViewChild('sidebarToggle', { static: true }) private sidebarToggle!: ElementRef<HTMLButtonElement>
+    private togglePosition: SidebarTogglePosition
     @ViewChild('filterInput') filterInput?: ElementRef<HTMLInputElement>
     /** The profile tree's scrolling box, read and restored around a reload (#17). */
     @ViewChild('treeScroll') private treeScroll?: ElementRef<HTMLElement>
@@ -572,7 +575,7 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
         private hostWindow: HostWindowService,
         private hotkeys: HotkeysService,
         private ping: SidebarPlusPingService,
-        private visibility: SidebarPlusVisibilityService,
+        public visibility: SidebarPlusVisibilityService,
         private snippets: SidebarPlusSnippetsService,
         // Not `notifications` for anything the user has to read: Tabby's
         // `notice()` hard-codes a one-second timeout, which is gone before it
@@ -605,6 +608,18 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
     }
 
     async ngOnInit (): Promise<void> {
+        this.togglePosition = new SidebarTogglePosition(this.sidebarToggle.nativeElement)
+        this.togglePosition.sync(this.visibility.hidden)
+        // Back on screen: catch up at once rather than on the next tick, since
+        // the poll below has been skipping its work the whole time.
+        this.visibilitySubscription = this.visibility.changed.subscribe(hidden => {
+            this.togglePosition.sync(hidden)
+            if (!hidden) {
+                this.refreshProfileStatuses()
+                this.refreshActiveSessions()
+                this.watchSplitFocus()
+            }
+        })
         this.refreshTagPills()
         await this.loadTreeItems()
         // Kept so ngOnDestroy can drop it. The component *is* destroyed —
@@ -644,16 +659,6 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
                 this.focusFilter()
             } else if (id === TOGGLE_SIDEBAR_HOTKEY) {
                 this.zone.run(() => this.visibility.toggle())
-            }
-        })
-
-        // Back on screen: catch up at once rather than on the next tick, since
-        // the poll below has been skipping its work the whole time.
-        this.visibilitySubscription = this.visibility.changed.subscribe(hidden => {
-            if (!hidden) {
-                this.refreshProfileStatuses()
-                this.refreshActiveSessions()
-                this.watchSplitFocus()
             }
         })
 
@@ -703,6 +708,7 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
     }
 
     ngOnDestroy (): void {
+        this.togglePosition?.destroy()
         this.flushWidthSave()
         this.statusSubscription?.unsubscribe()
         this.configSubscription?.unsubscribe()
@@ -2314,10 +2320,6 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
         clearTimeout(this.widthSaveTimer)
         this.widthSaveTimer = null
         window.localStorage.sidebarPlusTreeWidth = this.panelWidth.toString()
-    }
-
-    hideSidebar (): void {
-        this.visibility.setHidden(true)
     }
 
     /**

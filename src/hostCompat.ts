@@ -52,7 +52,7 @@ export const HOST_PRECONDITIONS: HostPrecondition[] = [
         feature: { message: 'the sidebar itself' },
         // The one host *DOM* dependency left after the profile edit route moved
         // to the API. `SidebarPlusMountService` inserts its root node here.
-        check: () => !!document.querySelector('.window.h-100.d-flex'),
+        check: () => !!document.querySelector('.window.d-flex'),
         fatal: true,
     },
     {

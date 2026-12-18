@@ -5,6 +5,36 @@
  * Formal register throughout ("Sie"), matching the project's chosen tone.
  */
 const de_DE: Record<string, string> = {
+    'Release to create a group': 'Loslassen zum Gruppieren',
+    'Owner': 'Besitzer',
+    'File group': 'Gruppe',
+    'Owner or UID': 'Besitzer oder UID',
+    'Group or GID': 'Gruppe oder GID',
+    'Drag to resize, double-click to reset': 'Zum Anpassen ziehen, zum Zurücksetzen doppelklicken',
+    'Reset column widths': 'Spaltenbreiten zurücksetzen',
+    'Automatic units': 'Automatische Einheiten',
+    'Exact bytes': 'Genaue Bytezahl',
+    'Date only': 'Nur Datum',
+    'Date and HH:mm': 'Datum und HH:mm',
+    'Date and HH:mm:ss': 'Datum und HH:mm:ss',
+    'Mixed group': 'Gemischte Gruppe',
+    'Session group': 'Sitzungsgruppe',
+    'Group name': 'Gruppenname',
+    'Group colors': 'Gruppenfarben',
+    'Reset colors': 'Farben zurücksetzen',
+    'Use automatic color': 'Automatische Farbe',
+    'Ungroup all tabs': 'Gruppierung aufheben',
+    'New session group': 'Neue Sitzungsgruppe',
+    'Add to group': 'Zur Gruppe hinzufügen',
+    'Remove from group': 'Aus Gruppe entfernen',
+    'Drop here to ungroup': 'Hier ablegen, um aus der Gruppe zu entfernen',
+    'Automatically group new sessions': 'Neue Sitzungen automatisch gruppieren',
+    'New sessions join their Tabby profile group. Open tabs stay in place.': 'Neue Sitzungen folgen ihrer Tabby-Profilgruppe. Offene Tabs bleiben unverändert.',
+    'Moving a tab leaves the saved profile unchanged.': 'Verschieben ändert das gespeicherte Profil nicht.',
+    'Follow terminal directory': 'Terminalverzeichnis folgen',
+    'Follow': 'Folgen',
+    'Waiting for a directory report (OSC 7 or OSC 1337)': 'Warten auf Verzeichnis (OSC 7 oder OSC 1337)',
+    'All SSH hosts share this switch. The shell must report its directory via OSC 7 or OSC 1337.': 'Gilt für alle SSH-Hosts. Die Shell muss das Verzeichnis über OSC 7 oder OSC 1337 melden.',
     // sftpPanel.component.ts — header line, auto-return-to-Profiles notices
     'SSH session lost ({tab}) — back to Profiles view': 'SSH-Sitzung verloren ({tab}) — zurück zur Profilübersicht',
     'SSH session lost — back to Profiles view': 'SSH-Sitzung verloren — zurück zur Profilübersicht',
@@ -94,8 +124,8 @@ const de_DE: Record<string, string> = {
         'Senden von {failed, plural, one {# Datei} other {# Dateien}} von {total} fehlgeschlagen',
 
     // sftpBrowser.component.ts — askedToLeave()
-    'Dragging folders out is disabled — enable it in Settings → Better Sidebar':
-        'Ordner nach außen ziehen ist deaktiviert — aktivieren Sie es unter Einstellungen → Better Sidebar',
+    'Dragging folders out is disabled — enable it in Settings → Weave Sidebar':
+        'Ordner nach außen ziehen ist deaktiviert — aktivieren Sie es unter Einstellungen → Weave Sidebar',
 
     // sftpBrowser.component.ts — receiveMove()
     '{name} cannot be moved into itself': '{name} kann nicht in sich selbst verschoben werden',
@@ -406,7 +436,7 @@ const de_DE: Record<string, string> = {
     'Delete the workspace': 'Arbeitsbereich löschen',
     'Delete "{name}"? Hidden profiles and folders become visible everywhere else. This action is irreversible.':
         '„{name}“ löschen? Ausgeblendete Profile und Ordner werden überall sonst wieder sichtbar. Diese Aktion ist unwiderruflich.',
-    'Better Sidebar settings': 'Better-Sidebar-Einstellungen',
+    'Weave Sidebar settings': 'Better-Sidebar-Einstellungen',
 
     // sidebarTree.component.ts — snippets notices, workspaces, pinned group
     'Variables to fill in on "{name}"': 'Auszufüllende Variablen bei „{name}“',
@@ -674,7 +704,7 @@ const de_DE: Record<string, string> = {
 
     // sidebarTree.component.pug — ausgehende Links in der Fußzeile
     'Open the project repository': 'Projekt-Repository öffnen',
-    'Open the author profile on GitHub': 'Autorenprofil auf GitHub öffnen',
+    'Open the upstream author profile on GitHub': 'Profil des Upstream-Autors auf GitHub öffnen',
 
     // Toasts, dialogs and captions that used to be hard-coded in French —    // sftpRemoteEdit.ts, sftpDragOut.ts, transfers.ts, dragOutServer.service.ts,    // editorLauncher.service.ts, mount.service.ts / hostCompat.ts, hotkeys.ts,    // snippets.service.ts, sftpBrowser.component.pug (preparing marker).
     'Could not download {path}': '{path} konnte nicht heruntergeladen werden',
@@ -705,16 +735,16 @@ const de_DE: Record<string, string> = {
     'Could not read the shortcut {path}': 'Die Verknüpfung {path} konnte nicht gelesen werden',
     'Could not launch the editor {path}': 'Der Editor {path} konnte nicht gestartet werden',
     'Could not open the "Open with" dialog': 'Der Dialog „Öffnen mit“ konnte nicht geöffnet werden',
-    'Editor remembered: {path} — change it in Settings → Better Sidebar': 'Editor gemerkt: {path} — änderbar unter Einstellungen → Better Sidebar',
+    'Editor remembered: {path} — change it in Settings → Weave Sidebar': 'Editor gemerkt: {path} — änderbar unter Einstellungen → Weave Sidebar',
     'tabby-better-sidebar cannot start on this version of Tabby — see the console for details': 'tabby-better-sidebar kann auf dieser Tabby-Version nicht starten — Details in der Konsole',
     'tabby-better-sidebar: {lost} — unavailable on this version of Tabby': 'tabby-better-sidebar: {lost} — auf dieser Tabby-Version nicht verfügbar',
     'the sidebar itself': 'die Sidebar selbst',
     'active sessions, SFTP and tunnels': 'aktive Sitzungen, SFTP und Tunnel',
     'the SFTP panel': 'das SFTP-Panel',
     'profile creation and editing': 'das Anlegen und Bearbeiten von Profilen',
-    'Insert a line break (Better Sidebar)': 'Zeilenumbruch einfügen (Better Sidebar)',
-    'Filter the profiles (Better Sidebar)': 'Profile filtern (Better Sidebar)',
-    'Show or hide the sidebar (Better Sidebar)': 'Sidebar ein- oder ausblenden (Better Sidebar)',
+    'Insert a line break (Weave Sidebar)': 'Zeilenumbruch einfügen (Weave Sidebar)',
+    'Filter the profiles (Weave Sidebar)': 'Profile filtern (Weave Sidebar)',
+    'Show or hide the sidebar (Weave Sidebar)': 'Sidebar ein- oder ausblenden (Weave Sidebar)',
     'here': 'hier',
     'folder': 'Ordner',
     'profile': 'Profil',
@@ -756,7 +786,6 @@ const de_DE: Record<string, string> = {
     'Enabled by default; turn off to restore the native Tabby tab bar.': 'Standardmäßig aktiviert; zum Wiederherstellen der nativen Tabby-Tableiste ausschalten.',
     'Allow dragging tabs between groups': 'Tabs zwischen Gruppen ziehen erlauben',
     'Off keeps a tab inside its own group.': 'Aus: ein Tab lässt sich nur innerhalb seiner Gruppe umsortieren.',
-    'On: dropping a tab on another group changes its folder attribution.': 'Ein: ein Tab auf eine andere Gruppe zu ziehen ändert seine Ordnerzuordnung.',
     // sidebarTree.component.ts — folder color menu
     'Change the color...': 'Farbe ändern…',
     'Folder color': 'Ordnerfarbe',

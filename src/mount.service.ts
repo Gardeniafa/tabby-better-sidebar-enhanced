@@ -127,7 +127,7 @@ export class SidebarPlusMountService {
         if (this.componentRef) {
             return
         }
-        const container = document.querySelector('.window.h-100.d-flex')
+        const container = document.querySelector('.window.d-flex')
         if (!container) {
             // verifyHost() has already reported this as fatal, and `sync()`
             // will not have called us. Reaching here means the container went
@@ -176,7 +176,7 @@ export class SidebarPlusMountService {
     /**
      * Mounts or takes back the right-hand SFTP dock.
      *
-     * Last child of `.window.h-100.d-flex`, where the sidebar is the first.
+     * Last child of `.window.d-flex`, where the sidebar is the first.
      * That element is Tabby's own row, so the dock sits to the right of
      * everything, tab bar included. Same care as the sidebar itself. The
      * reference is the guard against a second dock, and unmountDock() removes
@@ -199,7 +199,7 @@ export class SidebarPlusMountService {
         if (this.dockRef) {
             return
         }
-        const container = document.querySelector('.window.h-100.d-flex')
+        const container = document.querySelector('.window.d-flex')
         if (!container) {
             console.error('[tabby-better-sidebar] Conteneur de montage introuvable, panneau SFTP de droite non monté.')
             return

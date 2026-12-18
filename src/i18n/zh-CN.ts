@@ -5,6 +5,36 @@
  * Plurals only carry the `other` category: Chinese has no grammatical number.
  */
 const zh_CN: Record<string, string> = {
+    'Release to create a group': '松手新建会话组',
+    'Owner': '属主',
+    'File group': '属组',
+    'Owner or UID': '属主或 UID',
+    'Group or GID': '属组或 GID',
+    'Drag to resize, double-click to reset': '拖动调整列宽，双击恢复默认',
+    'Reset column widths': '重置列宽',
+    'Automatic units': '自动换算单位',
+    'Exact bytes': '精确字节数',
+    'Date only': '仅日期',
+    'Date and HH:mm': '日期和时分',
+    'Date and HH:mm:ss': '日期和时分秒',
+    'Mixed group': '混合组',
+    'Session group': '会话组',
+    'Group name': '组名称',
+    'Group colors': '分组预设颜色',
+    'Reset colors': '重置颜色',
+    'Use automatic color': '使用自动配色',
+    'Ungroup all tabs': '解散分组并保留会话',
+    'New session group': '新建会话组',
+    'Add to group': '添加到组',
+    'Remove from group': '移出分组',
+    'Drop here to ungroup': '拖到此处移出分组',
+    'Automatically group new sessions': '新会话自动创建分组',
+    'New sessions join their Tabby profile group. Open tabs stay in place.': '按 Tabby 配置组归并新会话，已打开的标签保持原位。',
+    'Moving a tab leaves the saved profile unchanged.': '拖动仅调整会话组，不会改动 Tabby 配置。',
+    'Follow terminal directory': '跟随终端目录',
+    'Follow': '跟随',
+    'Waiting for a directory report (OSC 7 or OSC 1337)': '等待终端上报目录（OSC 7 或 OSC 1337）',
+    'All SSH hosts share this switch. The shell must report its directory via OSC 7 or OSC 1337.': '所有 SSH 主机共用此开关。需要远端 Shell 通过 OSC 7 或 OSC 1337 上报目录。',
     // sftpPanel.component.ts — header line, auto-return-to-Profiles notices
     'SSH session lost ({tab}) — back to Profiles view': 'SSH 会话已断开（{tab}）——返回配置视图',
     'SSH session lost — back to Profiles view': 'SSH 会话已断开——返回配置视图',
@@ -23,7 +53,7 @@ const zh_CN: Record<string, string> = {
     'Date modified': '修改日期',
     'Perm.': '权限',
     'Permissions in octal (755)': '八进制权限（755）',
-    'Rights': '权限',
+    'Rights': '详细权限',
     'Permissions in long form (drwxr-xr-x)': '长格式权限（drwxr-xr-x）',
     'Type': '类型',
     'Item type': '项目类型',
@@ -91,8 +121,8 @@ const zh_CN: Record<string, string> = {
         '无法发送 {total} 个文件中的 {failed, plural, other {# 个}}',
 
     // sftpBrowser.component.ts — askedToLeave()
-    'Dragging folders out is disabled — enable it in Settings → Better Sidebar':
-        '已禁用向外拖拽文件夹——可在 设置 → Better Sidebar 中启用',
+    'Dragging folders out is disabled — enable it in Settings → Weave Sidebar':
+        '已禁用向外拖拽文件夹——可在 设置 → Weave Sidebar 中启用',
 
     // sftpBrowser.component.ts — receiveMove()
     '{name} cannot be moved into itself': '{name} 不能移动到自身',
@@ -400,7 +430,7 @@ const zh_CN: Record<string, string> = {
     'Delete the workspace': '删除工作区',
     'Delete "{name}"? Hidden profiles and folders become visible everywhere else. This action is irreversible.':
         '删除“{name}”？隐藏的配置和文件夹将在其它工作区中重新可见。此操作不可撤销。',
-    'Better Sidebar settings': '侧边栏+ 设置',
+    'Weave Sidebar settings': 'Weave Sidebar 设置',
 
     // sidebarTree.component.ts — snippets notices, workspaces, pinned group
     'Variables to fill in on "{name}"': '“{name}”上待填写的变量',
@@ -668,7 +698,7 @@ const zh_CN: Record<string, string> = {
 
     // sidebarTree.component.pug — outbound links in the footer
     'Open the project repository': '打开项目仓库',
-    'Open the author profile on GitHub': '在 GitHub 上打开作者主页',
+    'Open the upstream author profile on GitHub': '在 GitHub 上打开上游作者主页',
 
     // Toasts, dialogs and captions that used to be hard-coded in French —
     // sftpRemoteEdit.ts, sftpDragOut.ts, transfers.ts, dragOutServer.service.ts,
@@ -704,16 +734,16 @@ const zh_CN: Record<string, string> = {
     'Could not read the shortcut {path}': '无法读取快捷方式 {path}',
     'Could not launch the editor {path}': '无法启动编辑器 {path}',
     'Could not open the "Open with" dialog': '无法打开“打开方式”对话框',
-    'Editor remembered: {path} — change it in Settings → Better Sidebar': '已记住编辑器：{path}——可在 设置 → Better Sidebar 中更改',
+    'Editor remembered: {path} — change it in Settings → Weave Sidebar': '已记住编辑器：{path}——可在 设置 → Weave Sidebar 中更改',
     'tabby-better-sidebar cannot start on this version of Tabby — see the console for details': 'tabby-better-sidebar 无法在此版本的 Tabby 上启动——详情请查看控制台',
     'tabby-better-sidebar: {lost} — unavailable on this version of Tabby': 'tabby-better-sidebar：{lost}——在此版本的 Tabby 上不可用',
     'the sidebar itself': '侧边栏本身',
     'active sessions, SFTP and tunnels': '活动会话、SFTP 和隧道',
     'the SFTP panel': 'SFTP 面板',
     'profile creation and editing': '配置的创建和编辑',
-    'Insert a line break (Better Sidebar)': '插入换行（Better Sidebar）',
-    'Filter the profiles (Better Sidebar)': '过滤配置（Better Sidebar）',
-    'Show or hide the sidebar (Better Sidebar)': '显示或隐藏侧边栏（Better Sidebar）',
+    'Insert a line break (Weave Sidebar)': '插入换行（Weave Sidebar）',
+    'Filter the profiles (Weave Sidebar)': '过滤配置（Weave Sidebar）',
+    'Show or hide the sidebar (Weave Sidebar)': '显示或隐藏侧边栏（Weave Sidebar）',
     'here': '此处',
     'folder': '文件夹',
     'profile': '配置',
@@ -755,7 +785,6 @@ const zh_CN: Record<string, string> = {
     'Enabled by default; turn off to restore the native Tabby tab bar.': '默认开启，关闭后恢复 Tabby 原生标签栏。',
     'Allow dragging tabs between groups': '允许把标签拖到其他分组',
     'Off keeps a tab inside its own group.': '关闭时标签只能在所属分组内排序。',
-    'On: dropping a tab on another group changes its folder attribution.': '打开后，把标签拖到其他分组会改变它的文件夹归属。',
     // sidebarTree.component.ts — folder color menu
     'Change the color...': '修改颜色…',
     'Folder color': '文件夹颜色',

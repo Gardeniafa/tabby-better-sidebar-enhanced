@@ -10,16 +10,9 @@ import { BetterPanelElection, electBetterPanelHost, UNIFIED_TAB_ID, UNIFIED_TAB_
 export class SidebarPlusSettingsTabProvider extends SettingsTabProvider {
     id = 'better-sidebar'
     icon = 'list'
-    title = 'Better Sidebar'
+    title = 'Weave Sidebar'
 
-    /**
-     * Same weight as `tabby-better-vault`'s own tab, deliberately: the tabs are
-     * sorted by `a.weight - b.weight + a.title.localeCompare(b.title)` and every
-     * native tab leaves `weight` at 0, so a weight of 2 clears the ±1 that
-     * `localeCompare` can return and puts both plugins after them. Equal weights
-     * then sort the two alphabetically — "Better Sidebar" lands right before
-     * "Better Vault", which is where the user asked for it.
-     */
+    // Match Better Vault's settings priority when composing a shared panel.
     weight = 2
 
     private election: BetterPanelElection

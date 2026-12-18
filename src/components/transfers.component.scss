@@ -284,3 +284,10 @@ sidebar-plus-transfers {
         }
     }
 }
+
+// Keep the queue below both lists, even with the sessions strip at the bottom.
+.sidebar-plus-content > sidebar-plus-transfers {
+    order: 3;
+    margin-top: auto;
+    &:has(.sidebar-plus-transfers) { padding-top: .35rem; }
+}

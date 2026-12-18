@@ -1,3 +1,5 @@
+> **Documentation du projet d’origine.** Pour cette version, consultez le [README de Weave Sidebar](README.md) et le [guide d’installation hors ligne](INSTALL.zh-CN.md).
+
 <div align="center">
 
 # 📁 tabby-better-sidebar
@@ -7,7 +9,7 @@
 SFTP contextuel qui vit *dans* la sidebar plutôt que dans un panneau docké à
 part.
 
-[English](README.md) · **Français**
+[English](README.upstream.md) · **Français**
 
 [![License: MIT](https://img.shields.io/github/license/TooMuhtsh/tabby-better-sidebar?color=0d9488)](LICENSE)
 [![Part of Better Tabby](https://img.shields.io/badge/part%20of-Better%20Tabby-0d9488)](#-better-tabby-la-famille-de-plugins)

@@ -2,6 +2,18 @@
     .sftp-bound-tab.d-flex.align-items-center(*ngIf='!waiting')
         .fa.fa-fw.fas.fa-server.me-1
         span.no-wrap.me-auto {{ boundTabTitle }}
+        label.sp-follow-directory(
+            [title]="followTerminal && !hasDirectory ? ('Waiting for a directory report (OSC 7 or OSC 1337)' | translate) : ('Follow terminal directory' | translate)"
+        )
+            i.far.fa-clock(*ngIf='followTerminal && !hasDirectory', aria-hidden='true')
+            span {{ 'Follow' | translate }}
+            input(
+                type='checkbox',
+                role='switch',
+                [checked]='followTerminal',
+                [attr.aria-label]="'Follow terminal directory' | translate",
+                (change)='toggleFollow()'
+            )
         //- Only rendered inside `!waiting`, i.e. exactly when boundTab is set
         //- — freezing "nothing" has no meaning, see toggleFreeze().
         a.sftp-freeze-toggle(

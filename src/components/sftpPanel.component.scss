@@ -63,19 +63,16 @@ sidebar-plus-sftp .sftp-waiting {
 sidebar-plus-sftp .sftp-bound-tab {
     padding: .15rem .35rem .35rem;
     font-size: .75rem;
-    opacity: .7;
     overflow: hidden;
 
     .no-wrap {
+        opacity: .8;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
 }
 
-// Sits inside `.sftp-bound-tab`, whose own `opacity: .7` above applies to
-// this whole subtree — the `.active` state below relies on `--theme-primary`
-// itself (not on reaching full opacity) to still read as clearly "on".
 sidebar-plus-sftp .sftp-freeze-toggle {
     flex: 0 0 auto;
     color: inherit;
@@ -95,3 +92,39 @@ sidebar-plus-sftp .sftp-freeze-toggle {
     }
 }
 
+
+sidebar-plus-sftp .sp-follow-directory {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    flex: none;
+    margin: 0 .45rem;
+    padding: .15rem 0;
+    cursor: pointer;
+
+    input {
+        appearance: none;
+        position: relative;
+        margin: 0;
+        width: 28px;
+        height: 16px;
+        border-radius: 10px;
+        border: 0;
+        background: color-mix(in srgb, var(--theme-fg) 40%, var(--theme-bg));
+        cursor: pointer;
+        &::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: white;
+            box-shadow: 0 1px 2px #0004;
+        }
+        &:checked { background: var(--theme-primary); }
+        &:checked::after { transform: translateX(12px); }
+        &:focus-visible { outline: 2px solid var(--theme-primary); outline-offset: 2px; }
+    }
+}

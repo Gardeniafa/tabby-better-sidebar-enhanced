@@ -1,16 +1,6 @@
-//- Presentation-only override of tabby-ssh's SFTPPanelComponent template.
-//- Every handler and field below is inherited — see the component's doc
-//- comment for why the template had to be ours.
-//-
-//- No expression here contains a string literal, WITH ONE DELIBERATE
-//- EXCEPTION: the `| translate` pipe needs one to translate, and pug
-//- HTML-entity-escapes whichever quote style it isn't using as the
-//- attribute delimiter, corrupting the expression. The workaround, matching
-//- tabby-better-vault: switch that one attribute's outer delimiter to
-//- double quotes so the single-quoted literal inside passes through intact
-//- — `[title]="'Refresh' | translate"`. Everything else that needed a
-//- literal before i18n existed is still a getter or a wrapper method.
-.sftp-toolbar.d-flex.align-items-center
+//- The sidebar and dock share this browser. The full path and its editor
+//- have their own row so buttons cannot crowd out the active directory.
+.sftp-path-row.d-flex.align-items-center
     input.form-control.form-control-sm.flex-grow-1(
         *ngIf='editingPath !== null',
         type='text',
@@ -22,12 +12,17 @@
     )
     .sftp-breadcrumb.flex-grow-1(
         *ngIf='editingPath === null',
+        #breadcrumb='',
+        tabindex='0',
+        (wheel)='scrollPath($event)',
+        (keydown.enter)='editPath()',
         (dblclick)='editPath()',
-        [title]="'Double-click to type a path' | translate"
+        [title]="path + ' · ' + ('Double-click to type a path' | translate)"
     )
         a.crumb((click)='goRoot()') /
         a.crumb(*ngFor='let segment of pathSegments', (click)='navigate(segment.path)') {{ segment.name }}
 
+.sftp-toolbar.d-flex.align-items-center
     //- A title on every button: the captions the native template pairs with
     //- each icon do not fit a sidebar, and an icon on its own says nothing.
     //-
@@ -65,6 +60,16 @@
     button.btn.btn-link.btn-sm.sftp-tool(type='button', (click)='uploadFolder()', [title]="'Send a folder to the server' | translate")
         .fa.fa-fw.fas.fa-file-import
 
+    button.btn.btn-link.btn-sm.sftp-tool.sftp-display-button.ms-auto(
+        type='button',
+        (click)='toggleDisplayMenu($event)',
+        [class.active]='displayMenuOpen',
+        [attr.aria-expanded]='displayMenuOpen',
+        [title]="'Display settings' | translate",
+        [attr.aria-label]="'Display settings' | translate"
+    )
+        .fa.fa-fw.fas.fa-sliders-h
+
 .sftp-filter-bar.d-flex.align-items-center(*ngIf='showFilter')
     input.form-control.form-control-sm.flex-grow-1(
         type='text',
@@ -99,6 +104,8 @@
         .sftp-message(*ngIf='fileList === null') {{ 'Loading...' | translate }}
         .sftp-grid(
             *ngIf='fileList !== null',
+            [style.--sftp-columns]='gridLayout.template',
+            [style.min-width]='gridLayout.minimum',
             [class.with-col-borders]='showColumnBorders',
             [class.with-zebra]='showZebra'
         )
@@ -108,13 +115,31 @@
             //- Right-click on the header still opens the display menu
             //- (onBackgroundContextMenu), where "Sort by" is also reachable
             //- for a column that is hidden.
-            .sftp-row.sftp-header-row([style.grid-template-columns]='gridTemplate')
+            ng-template(#resize='', let-id='')
+                span.sftp-col-grip(
+                    tabindex='0',
+                    role='separator',
+                    aria-orientation='vertical',
+                    [attr.data-column]='id',
+                    [attr.aria-label]="'Drag to resize, double-click to reset' | translate",
+                    [title]="'Drag to resize, double-click to reset' | translate",
+                    (pointerdown)='startResize(id, $event)',
+                    (pointermove)='moveResize($event)',
+                    (pointerup)='endResize($event)',
+                    (pointercancel)='cancelResize()',
+                    (lostpointercapture)='cancelResize()',
+                    (keydown)='resizeKey(id, $event)',
+                    (click)='$event.stopPropagation()',
+                    (dblclick)='$event.stopPropagation(); resetWidths(id)'
+                )
+            .sftp-row.sftp-header-row
                 .cell-icon
                 .cell-name.sortable(
                     (click)='sortByName()',
                     [title]="'Sort by this column' | translate"
                 )
-                    | {{ 'Name' | translate }}
+                    span.sftp-col-caption {{ 'Name' | translate }}
+                    ng-container([ngTemplateOutlet]='resize', [ngTemplateOutletContext]="{ $implicit: 'name' }")
                     i.fa.fa-fw.fas.sort-indicator(
                         *ngIf='isSortedByName',
                         [class.fa-caret-up]='!sortDescending',
@@ -127,7 +152,8 @@
                     (click)='onHeaderClick(column)',
                     [title]='column.description'
                 )
-                    | {{ column.label }}
+                    span.sftp-col-caption {{ column.label }}
+                    ng-container([ngTemplateOutlet]='resize', [ngTemplateOutletContext]='{ $implicit: column.id }')
                     i.fa.fa-fw.fas.sort-indicator(
                         *ngIf='sortKeyForColumn(column) === sortKey',
                         [class.fa-caret-up]='!sortDescending',
@@ -136,7 +162,6 @@
 
             .sftp-row.sftp-row-up(
                 *ngIf='canGoUp',
-                [style.grid-template-columns]='gridTemplate',
                 [class.sftp-drop-target]='dropOnUpRow',
                 (click)='goUp()',
                 [title]="'Go up one level' | translate"
@@ -166,7 +191,6 @@
             //- states stay as calls, and both are a plain lookup.
             .sftp-row(
                 *ngFor='let row of visibleRows; let i = index; trackBy: trackByRow',
-                [style.grid-template-columns]='gridTemplate',
                 [attr.data-path]='row.item.fullPath',
                 [class.sftp-zebra]='i % 2 === 1',
                 [class.sftp-dim]='row.hidden',
@@ -185,7 +209,7 @@
                 .cell-icon
                     i.fa-fw([class]='row.icon')
                 .cell-name
-                    | {{ row.item.name }}
+                    span.sftp-file-name {{ row.item.name }}
                     //- Was a CSS `::after` content: a string in a stylesheet
                     //- cannot be translated, so it lives here now.
                     span.sftp-preparing-note(*ngIf='isDragPreparing(row.item)') {{ 'preparing...' | translate }}
@@ -244,36 +268,45 @@
 
 //- Columns and display toggles, laid out as in SFTP+: the name column first
 //- and permanently checked, then the optional ones, then the display options.
-.sftp-floating-menu(
+.sftp-floating-menu.sftp-display-menu(
     *ngIf='displayMenuOpen',
     [style.left.px]='backgroundMenuX',
-    [style.top.px]='backgroundMenuY'
+    [style.top.px]='backgroundMenuY',
+    (keydown.escape)='displayMenuOpen = false'
 )
-    .menu-title {{ 'Columns' | translate }}
-    .menu-item.menu-item-disabled
-        .menu-check ✓
-        span {{ 'Name' | translate }}
-    //- trackBy is not optional here: availableColumns/displayToggles are
-    //- getters that build fresh object arrays on every access, and without
-    //- trackBy ngFor rebuilds every item on every CD pass — the node under
-    //- the mouse dies between mousedown and mouseup, Chromium drops the
-    //- click, and the menu items become unclickable for real mice.
-    a.menu-item(*ngFor='let column of availableColumns; trackBy: trackColumn', (click)='toggleColumn(column)', [title]='column.description')
-        .menu-check {{ isColumnVisible(column) ? '✓' : '' }}
-        span {{ column.description }}
+    .menu-title.d-flex.align-items-center
+        span.me-auto {{ 'Columns' | translate }}
+        button.reset-widths(type='button', (click)='resetWidths()') {{ 'Reset column widths' | translate }}
+    .sftp-column-list
+        label.menu-item.menu-item-disabled
+            input(type='checkbox', checked, disabled)
+            span {{ 'Name' | translate }}
+        label.menu-item(*ngFor='let column of availableColumns; trackBy: trackColumn', [title]='column.description')
+            input(type='checkbox', [attr.data-column]='column.id', [checked]='isColumnVisible(column)', (change)='toggleColumn(column)')
+            span {{ column.label }}
     .menu-separator
-    //- The gutter carries the direction rather than a tick: clicking the
-    //- active key flips it, and the caret is what says so. Reachable even
-    //- when the matching column is hidden — that is the point of having it
-    //- here as well as on the header.
+    label.sftp-format
+        span {{ 'File size' | translate }}
+        select.form-select.form-select-sm.sftp-size-format([value]='sizeFormat', (change)='setSizeFormat($event.target.value)')
+            option(value='auto') {{ 'Automatic units' | translate }}
+            option(value='bytes') {{ 'Exact bytes' | translate }}
+    label.sftp-format
+        span {{ 'Date modified' | translate }}
+        select.form-select.form-select-sm.sftp-time-format([value]='timePrecision', (change)='setTimePrecision($event.target.value)')
+            option(value='date') {{ 'Date only' | translate }}
+            option(value='minute') {{ 'Date and HH:mm' | translate }}
+            option(value='second') {{ 'Date and HH:mm:ss' | translate }}
+    .menu-separator
     .menu-title {{ 'Sort by' | translate }}
-    a.menu-item(*ngFor='let option of sortOptions; trackBy: trackSortOption', (click)='sortBy(option.key)')
-        .menu-check {{ option.key === sortKey ? (sortDescending ? '▼' : '▲') : '' }}
-        span {{ option.label }}
+    .sftp-sort-list
+        button.menu-item(type='button', *ngFor='let option of sortOptions; trackBy: trackSortOption', (click)='sortBy(option.key)', [class.is-sorted]='option.key === sortKey')
+            span {{ option.label }}
+            .menu-check {{ option.key === sortKey ? (sortDescending ? '▼' : '▲') : '' }}
     .menu-separator
-    a.menu-item(*ngFor='let toggle of displayToggles; trackBy: trackToggle', (click)='toggleDisplayOption(toggle.key)')
-        .menu-check {{ isToggleOn(toggle.key) ? '✓' : '' }}
-        span {{ toggle.label }}
+    .sftp-column-list
+        label.menu-item(*ngFor='let toggle of displayToggles; trackBy: trackToggle')
+            input(type='checkbox', [checked]='isToggleOn(toggle.key)', (change)='toggleDisplayOption(toggle.key)')
+            span {{ toggle.label }}
 
 //- Favorite folders of the bound profile, dropped down from the toolbar
 //- star. A click on a path navigates and closes; the cross on a row removes

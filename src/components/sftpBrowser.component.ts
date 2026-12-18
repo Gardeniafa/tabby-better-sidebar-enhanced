@@ -1,6 +1,7 @@
 import './sftpBrowser.component.scss'
 import * as fs from 'fs'
 import { basename, join, posix } from 'path'
+import { Subscription } from 'rxjs'
 import { filesize } from 'filesize'
 import { AfterViewChecked, Component, ElementRef, HostListener, Inject, NgZone, OnDestroy, ViewChild } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
@@ -20,7 +21,8 @@ import { downloadRemoteTree, uploadLocalTree } from '../remoteTree'
 import { pickPasteSource, planPaste, routePanelKey, SftpClipboardEntry, SidebarPlusSftpClipboardService } from '../sftpClipboard.service'
 import { osClipboardFingerprint, OsClipboardFiles, readOsClipboardFiles } from '../osClipboard'
 import { ConflictAnswer, ConflictQuestion, ExistingName, freeRemoteName, settleNameCollisions, SettledName } from '../remoteNames'
-import { formatSftpDate, formatSftpDateTime, normalizeSftpDateFormat, SftpDateFormat } from '../sftpDate'
+import { formatColumnDate, SftpTimePrecision, formatSftpDateTime, normalizeSftpDateFormat, SftpDateFormat } from '../sftpDate'
+import { columnWidth, ownerLabel, Ownership, withOwnership } from '../sftpColumns'
 import { SidebarPlusTempFilesService } from '../tempFiles.service'
 import { SftpTransfers } from '../transfers'
 import { SidebarPlusTransfersService } from '../transfersRegistry.service'
@@ -204,12 +206,14 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
      */
     get availableColumns (): SftpColumn[] {
         return [
-            { id: 'size', label: this.i18n.t('Size'), description: this.i18n.t('File size'), width: '3.9rem', numeric: true },
-            { id: 'date', label: this.i18n.t('Date'), description: this.i18n.t('Date modified'), width: '4.5rem' },
-            { id: 'mode', label: this.i18n.t('Perm.'), description: this.i18n.t('Permissions in octal (755)'), width: '2.1rem' },
-            { id: 'modeLong', label: this.i18n.t('Rights'), description: this.i18n.t('Permissions in long form (drwxr-xr-x)'), width: '5.2rem' },
+            { id: 'size', label: this.i18n.t('Size'), description: this.i18n.t('File size'), width: this.sizeFormat === 'bytes' ? '6.5rem' : '4rem', numeric: true },
+            { id: 'date', label: this.i18n.t('Date'), description: this.i18n.t('Date modified'), width: { date: '4.9rem', minute: '8rem', second: '9.5rem' }[this.timePrecision] },
+            { id: 'mode', label: this.i18n.t('Perm.'), description: this.i18n.t('Permissions in octal (755)'), width: '2.4rem' },
+            { id: 'modeLong', label: this.i18n.t('Rights'), description: this.i18n.t('Permissions in long form (drwxr-xr-x)'), width: '5.5rem' },
+            { id: 'owner', label: this.i18n.t('Owner'), description: this.i18n.t('Owner or UID'), width: '4.5rem' },
+            { id: 'group', label: this.i18n.t('File group'), description: this.i18n.t('Group or GID'), width: '4.5rem' },
             { id: 'type', label: this.i18n.t('Type'), description: this.i18n.t('Item type'), width: '4rem' },
-            { id: 'ext', label: this.i18n.t('Ext.'), description: this.i18n.t('File extension'), width: '2.6rem' },
+            { id: 'ext', label: this.i18n.t('Ext.'), description: this.i18n.t('File extension'), width: '3.4rem' },
         ]
     }
 
@@ -352,6 +356,8 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
      */
     private selectionAnchor: string|null = null
 
+    private directorySession: SFTPPanelComponent['sftp']
+    private configWatch: Subscription
     private editor: SftpRemoteEditor
     private dragOut: SftpDragOut
 
@@ -392,7 +398,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         // Read now and on every config change, since the settings tab can
         // switch the option on or off while this panel is open.
         this.syncClipboardOption()
-        this.clipboardConfigWatch = this.config.changed$.subscribe(() => this.syncClipboardOption())
+        this.configWatch = this.config.changed$.subscribe(() => this.syncClipboardOption())
     }
 
     /** The transfers helper shared with the editor and the drag-out — kept for routes started here. */
@@ -464,14 +470,18 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
             this.sftpUnavailableReason = String((error as Error)?.message ?? error)
             return
         }
+        if (this.configWatch.closed) {
+            return
+        }
         this.startAutoRefresh()
         // The interval is rebuilt on every config change rather than tracked:
         // the setting is edited from the settings tab, not from here, and
         // restarting a timer is cheaper than watching one key.
-        this.config.changed$.subscribe(() => this.startAutoRefresh())
+        this.configWatch.add(this.config.changed$.subscribe(() => this.startAutoRefresh()))
     }
 
     ngOnDestroy (): void {
+        this.crumbObserver?.disconnect()
         this.editor.dispose()
         this.dragOut.dispose()
         this.stopAutoRefresh()
@@ -484,7 +494,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         // runs that setter with `undefined`, Angular just tears the view
         // down, so the observer has to be told here too.
         this.teardownLoadMoreObserver()
-        this.clipboardConfigWatch?.unsubscribe()
+        this.configWatch.unsubscribe()
         this.detachClipboardKeys()
     }
 
@@ -673,8 +683,9 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
      * and a full re-render of a directory that usually has not changed at all.
      */
     private async refreshListing (): Promise<void> {
-        const entries = await this.sftp.readdir(this.path).catch(() => null)
-        if (entries) {
+        const path = this.path
+        const entries = await this.sftp.readdir(path).catch(() => null)
+        if (entries && path === this.path && this.fileList !== null) {
             this.applyListing(entries)
         }
     }
@@ -710,10 +721,12 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         this.onFilterChange()
     }
 
-    private sameEntry (a: SFTPFile, b: SFTPFile): boolean {
+    private sameEntry (a: SFTPFile & Ownership, b: SFTPFile & Ownership): boolean {
         return a.size === b.size
             && a.modified.getTime() === b.modified.getTime()
             && a.mode === b.mode
+            && ownerLabel(a, 'owner') === ownerLabel(b, 'owner')
+            && ownerLabel(a, 'group') === ownerLabel(b, 'group')
             && a.isDirectory === b.isDirectory
             && a.isSymlink === b.isSymlink
     }
@@ -775,11 +788,8 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         if (target.closest('.sftp-floating-menu')) {
             return
         }
-        // The star opens its menu on *click*, and this listener sees that
-        // same click a moment later — without this it would close the menu
-        // it just watched open. The two other menus open on right-click, so
-        // they never had the problem.
-        if (target.closest('.sftp-favorites-button')) {
+        // The click that opens a toolbar menu also reaches this listener.
+        if (target.closest('.sftp-favorites-button, .sftp-display-button')) {
             return
         }
         this.backgroundMenuOpen = false
@@ -787,13 +797,66 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         this.favoritesMenuOpen = false
     }
 
+    toggleDisplayMenu (event: MouseEvent): void {
+        if (this.displayMenuOpen) {
+            this.displayMenuOpen = false
+            return
+        }
+        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+        this.favoritesMenuOpen = false
+        this.backgroundMenuX = rect.left
+        this.backgroundMenuY = rect.bottom + 3
+        this.openDisplayMenu()
+    }
+
+    @ViewChild('breadcrumb') breadcrumb?: ElementRef<HTMLElement>
+    private previousCrumb?: HTMLElement
+    private previousPath?: string
+    private crumbWidth = 0
+    private crumbObserver?: ResizeObserver
+
+    scrollPath (event: WheelEvent): void {
+        const el = event.currentTarget as HTMLElement
+        if (event.deltaX || !event.deltaY || event.ctrlKey || el.scrollWidth <= el.clientWidth) {
+            return
+        }
+        event.preventDefault()
+        el.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 16 : 1)
+    }
+
+    // Reveal the leaf on navigation and when the sidebar narrows. Never
+    // override manual scrolling during ordinary refresh or terminal output.
+    private revealPath (): void {
+        const el = this.breadcrumb?.nativeElement
+        if (this.previousCrumb !== el) {
+            this.crumbObserver?.disconnect()
+            this.previousCrumb = el
+            this.crumbWidth = 0
+            this.previousPath = undefined
+            if (el) {
+                this.crumbObserver = new ResizeObserver(() => {
+                    if (el.clientWidth !== this.crumbWidth) {
+                        this.crumbWidth = el.clientWidth
+                        el.scrollLeft = el.scrollWidth
+                    }
+                })
+                this.crumbObserver.observe(el)
+            }
+        }
+        if (el && this.previousPath !== this.path) {
+            this.previousPath = this.path
+            el.scrollLeft = el.scrollWidth
+        }
+    }
+
     ngAfterViewChecked (): void {
+        this.revealPath()
         if (!this.backgroundMenuDirty) {
             return
         }
         this.backgroundMenuDirty = false
         setTimeout(() => {
-            const menu = document.querySelector<HTMLElement>('.sftp-floating-menu')
+            const menu = this.elementRef.nativeElement.querySelector<HTMLElement>('.sftp-floating-menu')
             if (!menu) {
                 return
             }
@@ -1031,6 +1094,10 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
      * longer describes.
      */
     override async navigate (newPath: string, fallbackOnError?: boolean): Promise<void> {
+        if (this.sftp && this.sftp !== this.directorySession) {
+            this.sftp = withOwnership(this.sftp)
+            this.directorySession = this.sftp
+        }
         if (newPath !== this.path) {
             this.clearSelection()
         }
@@ -1893,7 +1960,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
             // Kept from the gesture this replaced: without it, dragging a
             // directory to the desktop does nothing and says nothing, and the
             // setting that governs it is undiscoverable.
-            this.notices.notice(this.i18n.t('Dragging folders out is disabled — enable it in Settings → Better Sidebar'))
+            this.notices.notice(this.i18n.t('Dragging folders out is disabled — enable it in Settings → Weave Sidebar'))
             return
         }
         this.dragOutIntent = item.fullPath
@@ -2231,7 +2298,6 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
      */
     clipboardEnabled = false
 
-    private clipboardConfigWatch: { unsubscribe: () => void }|null = null
     private clipboardKeysAttached = false
 
     /**
@@ -2918,7 +2984,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
      */
     get visibleColumns (): SftpColumn[] {
         const selected: string[] = this.config.store.sidebarPlus?.sftpColumns ?? []
-        const key = `${selected.join('\0')}\0${this.locale.getLocale()}`
+        const key = `${selected.join('\0')}\0${this.locale.getLocale()}:${this.sizeFormat}:${this.timePrecision}`
         if (this.columnCache?.key === key) {
             return this.columnCache.result
         }
@@ -2927,22 +2993,118 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         return result
     }
 
-    /**
-     * Both the header and every row carry this, rather than the grid being
-     * declared once on the container with rows as `display: contents` — a row
-     * that generates no box cannot take a hover background or a bottom border.
-     */
-    get gridTemplate (): string {
-        const columns = this.visibleColumns
-        if (this.gridCache?.columns === columns) {
-            return this.gridCache.result
-        }
-        const result = ['1.15rem', 'minmax(0, 1fr)', ...columns.map(c => c.width)].join(' ')
-        this.gridCache = { columns, result }
-        return result
+    get sizeFormat (): 'auto'|'bytes' {
+        return this.config.store.sidebarPlus.sftpSizeFormat === 'bytes' ? 'bytes' : 'auto'
     }
 
-    private gridCache: { columns: SftpColumn[], result: string }|null = null
+    setSizeFormat (value: string): void {
+        this.config.store.sidebarPlus.sftpSizeFormat = value === 'bytes' ? 'bytes' : 'auto'
+        void this.config.save()
+    }
+
+    get timePrecision (): SftpTimePrecision {
+        const value = this.config.store.sidebarPlus.sftpTimePrecision
+        return value === 'minute' || value === 'second' ? value : 'date'
+    }
+
+    setTimePrecision (value: string): void {
+        this.config.store.sidebarPlus.sftpTimePrecision = value === 'minute' || value === 'second' ? value : 'date'
+        void this.config.save()
+    }
+
+    private resize: { id: string, pointer: number, start: number, width: number, current: number, nameWidth: number }|null = null
+    private gridCache: { columns: SftpColumn[], widths: Record<string, number>|null, template: string, minimum: string }|null = null
+
+    // Only the grid container changes when resizing, even with thousands of files.
+    get gridLayout (): { template: string, minimum: string } {
+        const columns = this.visibleColumns
+        const widths: Record<string, number>|null = this.config.store.sidebarPlus.sftpColumnWidths
+        if (this.gridCache?.columns === columns && this.gridCache.widths === widths) {
+            return this.gridCache
+        }
+        const track = (id: string, fallback: string) => {
+            if (id === 'name' && this.resize && this.resize.id !== id) {
+                // Keep the left edge of a value column still while dragging its right edge.
+                return this.resize.nameWidth + 'px'
+            }
+            const width = this.resize?.id === id ? this.resize.current : widths?.[id]
+            return Number.isFinite(width) ? columnWidth(id, width) + 'px' : fallback
+        }
+        const optional = columns.map(c => track(c.id, c.width))
+        const template = ['1.15rem', track('name', 'minmax(56px, 1fr)'), ...optional].join(' ')
+        // Row padding, icon and gaps, followed by the actual cell widths.
+        const fixed = (1.51 + .1 * (1 + columns.length)) + 'rem'
+        const minimum = 'calc(' + [fixed, track('name', '56px'), ...optional].join(' + ') + ')'
+        this.gridCache = { columns, widths, template, minimum }
+        return this.gridCache
+    }
+
+    startResize (id: string, event: PointerEvent): void {
+        if (event.button !== 0 || this.resize) {
+            return
+        }
+        event.preventDefault()
+        event.stopPropagation()
+        const handle = event.currentTarget as HTMLElement
+        handle.setPointerCapture(event.pointerId)
+        const width = handle.parentElement.getBoundingClientRect().width
+        const nameWidth = handle.closest('.sftp-header-row').querySelector('.cell-name').getBoundingClientRect().width
+        this.resize = { id, pointer: event.pointerId, start: event.clientX, width, current: width, nameWidth }
+    }
+
+    moveResize (event: PointerEvent): void {
+        if (this.resize?.pointer !== event.pointerId) {
+            return
+        }
+        this.resize.current = columnWidth(this.resize.id, this.resize.width + event.clientX - this.resize.start)
+        this.gridCache = null
+    }
+
+    endResize (event: PointerEvent): void {
+        if (this.resize?.pointer !== event.pointerId) {
+            return
+        }
+        const { id, start, width } = this.resize
+        this.cancelResize()
+        if (event.clientX !== start) {
+            this.saveWidth(id, width + event.clientX - start)
+        }
+    }
+
+    cancelResize (): void {
+        this.resize = null
+        this.gridCache = null
+    }
+
+    resizeKey (id: string, event: KeyboardEvent): void {
+        if (!['ArrowLeft', 'ArrowRight', 'Enter'].includes(event.key)) {
+            return
+        }
+        event.preventDefault()
+        event.stopPropagation()
+        if (event.key === 'Enter') {
+            this.resetWidths(id)
+        } else {
+            const width = (event.currentTarget as HTMLElement).parentElement.getBoundingClientRect().width
+            this.saveWidth(id, width + (event.key === 'ArrowLeft' ? -8 : 8))
+        }
+    }
+
+    private saveWidth (id: string, width: number): void {
+        const cfg = this.config.store.sidebarPlus
+        cfg.sftpColumnWidths = { ...cfg.sftpColumnWidths, [id]: columnWidth(id, width) }
+        void this.config.save()
+    }
+
+    resetWidths (id?: string): void {
+        const cfg = this.config.store.sidebarPlus
+        const widths = id ? { ...cfg.sftpColumnWidths } : {}
+        if (id) {
+            delete widths[id]
+        }
+        cfg.sftpColumnWidths = Object.keys(widths).length ? widths : null
+        void this.config.save()
+    }
 
     isColumnVisible (column: SftpColumn): boolean {
         return this.visibleColumns.some(c => c.id === column.id)
@@ -3232,11 +3394,14 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         this.resetRenderChunk()
     }
 
-    cellValue (column: SftpColumn, item: SFTPFile): string {
+    cellValue (column: SftpColumn, item: SFTPFile & Ownership): string {
         switch (column.id) {
             case 'size':
                 // A directory's own byte size says nothing useful about it.
-                return item.isDirectory ? '' : this.humanSize(item.size)
+                return item.isDirectory ? '' : this.sizeFormat === 'bytes' ? String(item.size) : this.humanSize(item.size)
+            case 'owner':
+            case 'group':
+                return ownerLabel(item, column.id)
             case 'date':
                 return this.shortDate(item.modified)
             case 'mode':
@@ -3259,7 +3424,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
     }
 
     /**
-     * Date only, no time — the full timestamp lives in the row tooltip.
+     * Column precision is independent of the full timestamp in the tooltip.
      *
      * In `locale` format, the locale is taken from Tabby rather than left to
      * the JS default: Electron reports en-US whatever the OS says, which would
@@ -3269,7 +3434,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
      */
     shortDate (value: Date): string {
         const d = value instanceof Date ? value : new Date(value)
-        return isNaN(d.getTime()) ? '' : formatSftpDate(d, this.dateFormat, this.locale.getLocale())
+        return isNaN(d.getTime()) ? '' : formatColumnDate(d, this.dateFormat, this.locale.getLocale(), this.timePrecision)
     }
 
     fullDate (value: Date): string {
