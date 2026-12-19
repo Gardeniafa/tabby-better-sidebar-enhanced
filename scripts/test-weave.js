@@ -166,7 +166,7 @@ test('follow waits for SFTP readiness and path editing, tolerates manual browsin
     assert.equal(navigated.length, 2)
 })
 
-const { tabDropAction } = load('sessionGroups')
+const { tabDropAction, groupExitSide } = load('sessionGroups')
 const { columnWidth, withOwnership, ownerLabel } = load('sftpColumns')
 const { formatColumnDate } = load('sftpDate')
 
@@ -188,6 +188,30 @@ test('stack loose tabs at the centre and keep both edges available for ordering'
     assert.equal(view().pureId, null)
     model.move(c, UNGROUPED_ID)
     assert.equal(view().pureId, 'dev')
+})
+
+test('drag beyond a group edge without requiring space between adjacent groups', () => {
+    const strip = { left: 200, right: 600 }
+    assert.equal(groupExitSide(589, 12, strip, false, true), null)
+    assert.equal(groupExitSide(589, 42, strip, false, true), 'right')
+    assert.equal(groupExitSide(211, -42, strip, true, false), 'left')
+    assert.equal(groupExitSide(589, 200, strip, false, false), null)
+    assert.equal(groupExitSide(620, 231, strip, false, false), 'right')
+    assert.equal(groupExitSide(175, -94, strip, false, false), 'left')
+})
+
+test('loose tabs stay beside the group they left, including after direct transfers', () => {
+    const groups = new SessionGroups()
+    const [one, a, b, c, two] = [{}, {}, {}, {}, {}]
+    const tabs = new Map([[one, null], [a, 'A'], [b, 'A'], [c, 'B'], [two, null]])
+    const order = () => groups.sync(tabs, true).map(g => g.tabs)
+    assert.deepEqual(order(), [[one], [a, b], [c], [two]])
+    groups.move(b, UNGROUPED_ID)
+    assert.deepEqual(order(), [[one], [a], [b], [c], [two]])
+    groups.move(b, groups.idOf(c))
+    assert.deepEqual(order(), [[one], [a], [b, c], [two]])
+    groups.move(a, UNGROUPED_ID)
+    assert.deepEqual(order(), [[one, a], [b, c], [two]])
 })
 
 test('column formats use local time, two-digit fields and selectable precision', () => {

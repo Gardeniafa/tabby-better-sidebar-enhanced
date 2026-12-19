@@ -27,7 +27,7 @@ const de_DE: Record<string, string> = {
     'New session group': 'Neue Sitzungsgruppe',
     'Add to group': 'Zur Gruppe hinzufügen',
     'Remove from group': 'Aus Gruppe entfernen',
-    'Drop here to ungroup': 'Hier ablegen, um aus der Gruppe zu entfernen',
+    'Release to remove from group': 'Loslassen, um aus der Gruppe zu entfernen',
     'Automatically group new sessions': 'Neue Sitzungen automatisch gruppieren',
     'New sessions join their Tabby profile group. Open tabs stay in place.': 'Neue Sitzungen folgen ihrer Tabby-Profilgruppe. Offene Tabs bleiben unverändert.',
     'Moving a tab leaves the saved profile unchanged.': 'Verschieben ändert das gespeicherte Profil nicht.',

@@ -14,6 +14,20 @@ export function tabDropAction (fraction: number, canStack: boolean): 'stack'|'be
     return fraction < .5 ? 'before' : 'after'
 }
 
+// The dragged tab can cross the boundary before the pointer does. Leave a
+// usable exit on the outermost tab even when another group is right next to it.
+export function groupExitSide (
+    x: number, dx: number, strip: { left: number, right: number }, first: boolean, last: boolean,
+): 'left'|'right'|null {
+    if (dx >= 28 && x >= strip.right - (last ? 28 : -12)) {
+        return 'right'
+    }
+    if (dx <= -28 && x <= strip.left + (first ? 28 : -12)) {
+        return 'left'
+    }
+    return null
+}
+
 export function validColor (value: unknown): value is string {
     return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
 }
@@ -119,6 +133,9 @@ export class SessionGroups<T extends object> {
             }
         }
         buckets.clear()
+        // Loose tabs can appear on either side of a group. Keep each run
+        // beside its neighbours instead of collecting them at one end.
+        const runs: { id: string, tabs: T[] }[] = []
         for (const [tab, source] of sources) {
             let id = this.idOf(tab)
             if (id && id !== UNGROUPED_ID && !this.metadata.has(id)) {
@@ -133,9 +150,19 @@ export class SessionGroups<T extends object> {
                 }
                 this.membership.set(tab, id)
             }
-            add(id ?? UNGROUPED_ID, tab)
+            id ??= UNGROUPED_ID
+            const previous = runs[runs.length - 1]
+            if (id === UNGROUPED_ID && previous?.id !== id) {
+                buckets.delete(id)
+            }
+            if (!buckets.has(id)) {
+                const tabs: T[] = []
+                buckets.set(id, tabs)
+                runs.push({ id, tabs })
+            }
+            buckets.get(id)!.push(tab)
         }
-        return Array.from(buckets, ([id, tabs]) => {
+        return runs.map(({ id, tabs }) => {
             const meta = this.metadata.get(id)
             const pureId = meta && !meta.name ? commonSource(tabs.map(t => sources.get(t) ?? null)) : null
             return {

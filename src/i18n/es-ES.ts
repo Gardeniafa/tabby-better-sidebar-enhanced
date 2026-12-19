@@ -27,7 +27,7 @@ const es_ES: Record<string, string> = {
     'New session group': 'Nuevo grupo de sesiones',
     'Add to group': 'Añadir al grupo',
     'Remove from group': 'Quitar del grupo',
-    'Drop here to ungroup': 'Soltar aquí para desagrupar',
+    'Release to remove from group': 'Soltar para quitar del grupo',
     'Automatically group new sessions': 'Agrupar las nuevas sesiones',
     'New sessions join their Tabby profile group. Open tabs stay in place.': 'Las nuevas sesiones se agrupan por perfil de Tabby. Las pestañas abiertas se mantienen.',
     'Moving a tab leaves the saved profile unchanged.': 'Mover una pestaña no cambia el perfil guardado.',

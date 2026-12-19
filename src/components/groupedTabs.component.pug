@@ -1,10 +1,12 @@
 .sp-tab-groups(
     cdkDropList,
+    cdkAutoDropGroup='app-tabs',
     cdkDropListOrientation='horizontal',
+    [cdkDropListSortingDisabled]='true',
     role='tablist',
     aria-label='Terminal tabs',
     (wheel)='onWheel($event)',
-    (cdkDropListDropped)='onGroupDrop($event)'
+    (cdkDropListDropped)='onStripDrop($event)'
 )
     .sp-tab-group(
         *ngFor='let group of groups; trackBy: trackGroup',
@@ -42,22 +44,15 @@
 
         .sp-tab-group-tabs(
             *ngIf='!group.collapsed',
-            cdkDropList,
-            cdkDropListOrientation='horizontal',
-            [id]="'sp-group-' + group.id",
-            [cdkDropListSortingDisabled]='true',
-            [cdkDropListData]='group.id',
+            [attr.id]='group.id === ungroupedId ? null : "sp-group-" + group.id',
             role='group',
-            [attr.aria-label]='group.name',
-            (cdkDropListDropped)='onTabDrop($event)'
+            [attr.aria-label]='group.name'
         )
             .sp-tab(
                 *ngFor='let tab of group.tabs; trackBy: trackTab',
                 cdkDrag,
-                cdkDragLockAxis='x',
-                [cdkDragBoundary]='allowCrossGroupDrag ? ".sp-tab-groups" : ".sp-tab-group-tabs"',
-                [cdkDragData]='{ tab: tab, groupId: group.id }',
-                (cdkDragStarted)='onTabDragStarted()',
+                [cdkDragData]='tab',
+                (cdkDragStarted)='onTabDragStarted(tab)',
                 (cdkDragMoved)='onTabDragMoved($event)',
                 (cdkDragEnded)='onTabDragEnded()',
                 [class.active]='tab === app.activeTab',
@@ -74,7 +69,7 @@
                 (contextmenu)='onTabContextMenu($event, tab)',
                 (mouseenter)='onTabMouseEnter($event, tab)',
                 (mouseleave)='onTabMouseLeave()',
-                (mousedown)='onTabMouseDown($event, tab)'
+                (mousedown)='hideTooltip()'
             )
                 .sp-colorbar(*ngIf='tab.color != null', [style.background-color]='tab.color')
                 ng-container(*ngIf='tabState(tab) as state')
@@ -112,12 +107,12 @@
     .sp-tab-tooltip-title {{ tab.customTitle || tab.title }}
     .sp-tab-tooltip-meta Tab {{ indexOf(tab) + 1 }}
 
-.sp-release-tab(*ngIf='draggingTab && allowCrossGroupDrag')
+.sp-drop-hint(*ngIf='stacking || leavingGroup', role='status')
     .sp-stack-names(*ngIf='stacking as pair')
         span {{ pair.target.customTitle || pair.target.title }}
         i.fas.fa-plus(aria-hidden='true')
         span {{ pair.source.customTitle || pair.source.title }}
-    div {{ stacking ? ('Release to create a group' | translate) : ('Drop here to ungroup' | translate) }}
+    div {{ stacking ? ('Release to create a group' | translate) : ('Release to remove from group' | translate) }}
 
 .sp-group-editor(
     *ngIf='editor as edit',

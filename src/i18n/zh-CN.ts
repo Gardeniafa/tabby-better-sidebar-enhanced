@@ -27,7 +27,7 @@ const zh_CN: Record<string, string> = {
     'New session group': '新建会话组',
     'Add to group': '添加到组',
     'Remove from group': '移出分组',
-    'Drop here to ungroup': '拖到此处移出分组',
+    'Release to remove from group': '松手移出分组',
     'Automatically group new sessions': '新会话自动创建分组',
     'New sessions join their Tabby profile group. Open tabs stay in place.': '按 Tabby 配置组归并新会话，已打开的标签保持原位。',
     'Moving a tab leaves the saved profile unchanged.': '拖动仅调整会话组，不会改动 Tabby 配置。',

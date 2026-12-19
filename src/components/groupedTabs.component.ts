@@ -25,7 +25,7 @@ import {
     TabContextMenuItemProvider,
 } from 'tabby-core'
 import { SidebarPlusI18nService } from '../i18n'
-import { commonSource, groupPalette, SessionGroups, tabDropAction, UNGROUPED_ID, validColor } from '../sessionGroups'
+import { commonSource, groupExitSide, groupPalette, SessionGroups, tabDropAction, UNGROUPED_ID, validColor } from '../sessionGroups'
 
 interface GroupedTabsView {
     id: string
@@ -43,9 +43,11 @@ interface TabRuntimeState {
     subscriptions: Subscription
 }
 
-interface TabDragData {
-    tab: BaseTabComponent
-    groupId: string
+interface StripDrop {
+    element: HTMLElement
+    action: 'before'|'after'|'stack'|'join'|'left'|'right'
+    group: GroupedTabsView
+    target?: BaseTabComponent
 }
 
 const COLLAPSED_STORAGE_KEY = 'sidebarPlusCollapsedTabGroups'
@@ -81,7 +83,7 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
     private tooltipTimer: number|null = null
     private scrollFrame: number|null = null
     private dragging = false
-    draggingTab = false
+    leavingGroup = false
     private groupDragClickBlockedUntil = 0
     private contextMenuProviders: TabContextMenuItemProvider[]
 
@@ -102,6 +104,11 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
 
     ngOnInit (): void {
         this.subscriptions.add(this.app.tabsChanged$.subscribe(() => this.scheduleRefresh()))
+        this.subscriptions.add(this.app.tabDragActive$.subscribe(tab => {
+            // CDK measures the receiving strip as the drag starts. Include
+            // spare title-bar space when pulling a pane back into the strip.
+            this.host.nativeElement.classList.toggle('sp-receive-pane', tab?.parent instanceof SplitTabComponent)
+        }))
         // 选中状态变了不需要重建分组，但 OnPush 视图要重新检查。
         this.subscriptions.add(this.app.activeTabChange$.subscribe(tab => {
             if (tab) {
@@ -213,43 +220,73 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         this.groupDragClickBlockedUntil = performance.now() + 250
     }
 
-    onTabDragStarted (): void {
-        this.draggingTab = true
+    onTabDragStarted (tab: BaseTabComponent): void {
         this.dragging = true
         this.hideTooltip()
+        const host = this.host.nativeElement
+        const bounds = host.getBoundingClientRect()
+        const top = bounds.top < window.innerHeight / 2
+        host.style.setProperty('--sp-hint-y', (top ? bounds.bottom + 8 : bounds.top - 8) + 'px')
+        host.classList.toggle('sp-hint-above', !top)
+        // Native drop zones expect the actual top-level tab as CDK data.
+        // Select on click only, so the destination stays visible during drag.
+        this.app.emitTabDragStarted(tab)
     }
 
     stacking: { source: BaseTabComponent, target: BaseTabComponent }|null = null
     private dropMarker: HTMLElement|null = null
 
-    // Keep the inner CDK lists stationary. A moving placeholder would swap
-    // out the target under the pointer before the user could release it.
-    private tabTarget (source: TabDragData, point: { x: number, y: number }) {
-        const element = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('.sp-tab')
-        if (!element || !this.host.nativeElement.contains(element)) {
+    private stripTarget (tab: BaseTabComponent, point: { x: number, y: number }, dx: number): StripDrop|null {
+        const host = this.host.nativeElement
+        const band = host.getBoundingClientRect()
+        if (point.y < band.top || point.y > band.bottom) {
             return null
         }
-        const id = element.closest<HTMLElement>('.sp-tab-group')?.dataset.groupId
-        if (!id || this.closingGroupIds.has(id) || (id !== source.groupId && !this.allowCrossGroupDrag)) {
-            return null
+        const hit = document.elementFromPoint(point.x, point.y)
+        const source = this.groups.find(g => g.tabs.includes(tab))
+        const element = hit?.closest<HTMLElement>('.sp-tab')
+        if (element && host.contains(element)) {
+            const target = this.app.tabs[Number(element.dataset.tabIndex)]
+            const group = this.groups.find(g => g.tabs.includes(target))
+            if (!group || this.closingGroupIds.has(group.id) || (source && source.id !== group.id && !this.allowCrossGroupDrag)) {
+                return null
+            }
+            if (target !== tab) {
+                const rect = element.getBoundingClientRect()
+                const stack = !!source && this.allowCrossGroupDrag && group.id === UNGROUPED_ID
+                return { group, target, element, action: tabDropAction((point.x - rect.left) / rect.width, stack) }
+            }
         }
-        const target = this.app.tabs[Number(element.dataset.tabIndex)]
-        if (!target || target === source.tab) {
-            return null
+        if (!source || this.allowCrossGroupDrag) {
+            const header = hit?.closest<HTMLElement>('.sp-tab-group-label')
+            const group = this.groups.find(g => g.id === header?.parentElement?.dataset.groupId)
+            if (header && group && group !== source && !this.closingGroupIds.has(group.id)) {
+                return { group, element: header, action: 'join' }
+            }
         }
-        const rect = element.getBoundingClientRect()
-        const action = tabDropAction((point.x - rect.left) / rect.width, this.allowCrossGroupDrag && id === UNGROUPED_ID)
-        return { id, target, action, element }
+        if (source && source.id !== UNGROUPED_ID && this.allowCrossGroupDrag) {
+            const row = host.querySelectorAll<HTMLElement>('.sp-tab-group')[this.groups.indexOf(source)]
+            const tabs = row?.querySelector<HTMLElement>('.sp-tab-group-tabs')
+            if (tabs) {
+                const side = groupExitSide(point.x, dx, tabs.getBoundingClientRect(),
+                    tab === source.tabs[0], tab === source.tabs[source.tabs.length - 1])
+                if (side) {
+                    return { group: source, action: side, element: row }
+                }
+            }
+        }
+        return null
     }
 
-    onTabDragMoved (event: CdkDragMove<TabDragData>): void {
-        const position = 'touches' in event.event ? event.event.touches[0] : event.event
-        const hit = this.tabTarget(event.source.data, { x: position.clientX, y: position.clientY })
+    onTabDragMoved (event: CdkDragMove<BaseTabComponent>): void {
+        const tab = event.source.data
+        const hit = this.stripTarget(tab, event.pointerPosition, event.distance.x)
         if (this.dropMarker && this.dropMarker !== hit?.element) {
             delete this.dropMarker.dataset.dropAction
         }
         this.dropMarker = hit?.element ?? null
-        this.stacking = hit?.action === 'stack' ? { source: event.source.data.tab, target: hit.target } : null
+        this.stacking = hit?.action === 'stack' ? { source: tab, target: hit.target! } : null
+        this.leavingGroup = hit?.action === 'left' || hit?.action === 'right'
         if (hit) {
             hit.element.dataset.dropAction = hit.action
         }
@@ -261,8 +298,14 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
             this.dropMarker = null
         }
         this.stacking = null
-        this.draggingTab = false
+        this.leavingGroup = false
         this.dragging = false
+        // CDK emits ended before dropped. Keep the native zones alive through
+        // the drop, including the split's adoption of the source tab.
+        setTimeout(() => {
+            this.app.emitTabDragEnded()
+            this.app.emitTabsChanged()
+        })
     }
 
     /** 从侧边栏、活动会话或快捷键选中一个被收起的标签时，把它的组展开。 */
@@ -326,13 +369,6 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         }
     }
 
-    onTabMouseDown (event: MouseEvent, tab: BaseTabComponent): void {
-        this.hideTooltip()
-        if (event.button === 0 && this.app.activeTab !== tab) {
-            this.app.selectTab(tab)
-        }
-    }
-
     onTabClose (event: MouseEvent, tab: BaseTabComponent): void {
         event.preventDefault()
         event.stopPropagation()
@@ -393,49 +429,68 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         void this.app.renameTab(tab)
     }
 
-    /**
-     * 拖动标签：组内排序，或拖到另一个组改变归属。
-     *
-     * 显示顺序按分组排列，和 `app.tabs` 的全局顺序可能不同；落点之后把
-     * `app.tabs` 重排成“按组展开”的顺序，后续拖动就始终有确定的索引。
-     * 固定标签由 Tabby 的 `moveTabToIndex` 自行夹取边界。
-     */
-    onTabDrop (event: CdkDragDrop<string>): void {
-        const { tab, groupId } = event.item.data as TabDragData
-        // Headers (including collapsed groups) and the release target are
-        // outside CDK's inner lists. Resolve those hits before the list index.
-        const point = event.dropPoint
-        const hit = document.elementFromPoint(point.x, point.y)
-        const header = hit?.closest<HTMLElement>('.sp-tab-group-label')
-        const headerId = header?.parentElement?.dataset.groupId
-        if (this.allowCrossGroupDrag && headerId) {
-            this.moveTab(tab, headerId)
-        } else if (this.allowCrossGroupDrag && hit?.closest('.sp-release-tab')) {
-            this.moveTab(tab, UNGROUPED_ID)
-        } else {
-            const drop = this.tabTarget({ tab, groupId }, point)
-            if (!drop || !this.app.tabs.includes(tab)) {
+    onStripDrop (event: CdkDragDrop<unknown>): void {
+        const item: BaseTabComponent|string = event.item.data
+        const { x, y } = event.dropPoint
+        if (typeof item === 'string') {
+            // The shared CDK list contains group handles and individual tabs.
+            // Its item index is not a group index.
+            const row = document.elementFromPoint(x, y)?.closest('.sp-tab-group')
+            const rows = this.host.nativeElement.querySelectorAll('.sp-tab-group')
+            const index = Array.from(rows).indexOf(row)
+            if (event.isPointerOverContainer && index >= 0) {
+                this.moveGroupToIndex(item, index)
+            }
+            return
+        }
+
+        const drop = this.stripTarget(item, event.dropPoint, event.distance.x)
+        let tab = item
+        if (!this.app.tabs.includes(tab)) {
+            const parent = tab.parent
+            if (!event.isPointerOverContainer || !(parent instanceof SplitTabComponent)
+                || !this.app.tabs.includes(parent) || !parent.getAllTabs().includes(tab) || parent.getAllTabs().length < 2) {
                 return
             }
-            const tabs = this.groups.find(g => g.id === drop.id)?.tabs.filter(t => t !== tab) ?? []
-            const at = tabs.indexOf(drop.target)
-            if (at < 0) {
+            // Move the live pane. Tabby owns its view, focus and PTY.
+            parent.removeTab(tab)
+            tab = this.app.wrapAndAddTab(tab)
+            if (!drop) {
+                this.sessions.move(tab, UNGROUPED_ID)
+                this.scheduleRefresh()
                 return
             }
-            if (drop.action === 'stack') {
-                const id = this.sessions.create(drop.target)
+        }
+        if (!drop) {
+            return
+        }
+        const { action, target, group } = drop
+        if (action === 'join') {
+            this.moveTab(tab, group.id)
+        } else if (action === 'left' || action === 'right') {
+            this.sessions.move(tab, UNGROUPED_ID)
+            const order = this.groups.flatMap(g => g.tabs)
+            const edge = action === 'left' ? group.tabs[0] : group.tabs[group.tabs.length - 1]
+            if (edge !== tab) {
+                order.splice(order.indexOf(tab), 1)
+                order.splice(order.indexOf(edge) + Number(action === 'right'), 0, tab)
+            }
+            this.applyTabOrder(order)
+        } else if (target && this.app.tabs.includes(target)) {
+            if (action === 'stack') {
+                const id = this.sessions.create(target)
                 this.sessions.move(tab, id)
                 this.editingNewGroup = id
-                const order = this.groups.flatMap(g => g.tabs).filter(t => t !== tab)
-                order.splice(order.indexOf(drop.target) + 1, 0, tab)
-                this.applyTabOrder(order)
             } else {
-                this.moveTab(tab, drop.id, at + Number(drop.action === 'after'))
+                this.sessions.move(tab, group.id)
             }
+            const order = this.groups.flatMap(g => g.tabs).filter(t => t !== tab)
+            order.splice(order.indexOf(target) + Number(action !== 'before'), 0, tab)
+            this.applyTabOrder(order)
         }
     }
 
-    private moveTab (tab: BaseTabComponent, id: string, index?: number): void {
+    private moveTab (tab: BaseTabComponent, id: string): void {
         if (!this.app.tabs.includes(tab) || this.closingGroupIds.has(id)) {
             return
         }
@@ -445,17 +500,9 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         }
         this.sessions.move(tab, id)
         this.expandGroupOf(tab)
-        const order: BaseTabComponent[] = []
-        for (const group of this.groups) {
-            const tabs = group.tabs.filter(t => t !== tab)
-            if (group === target) {
-                tabs.splice(index ?? tabs.length, 0, tab)
-            }
-            order.push(...tabs)
-        }
-        if (!target) {
-            order.push(tab)
-        }
+        const order = this.groups.flatMap(g => g.tabs).filter(t => t !== tab)
+        const last = target?.tabs[target.tabs.length - 1]
+        order.splice(last ? order.indexOf(last) + 1 : order.length, 0, tab)
         this.applyTabOrder(order)
         this.scheduleActiveTabScroll()
     }
@@ -557,18 +604,8 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         return this.config.store.terminal.showTabProfileIcon && !!tab.icon
     }
 
-    /** 拖动整组：只在标签栏里调整分组顺序，不修改侧边栏的文件夹排序。 */
-    onGroupDrop (event: CdkDragDrop<string>): void {
-        this.hideTooltip()
-        if (!event.isPointerOverContainer) {
-            return
-        }
-        const groupId = event.item.data as string
-        this.moveGroupToIndex(groupId, event.currentIndex)
-    }
-
-    trackGroup (_index: number, group: GroupedTabsView): string {
-        return group.id
+    trackGroup (_index: number, group: GroupedTabsView): string|BaseTabComponent {
+        return group.id === UNGROUPED_ID ? group.tabs[0] : group.id
     }
 
     trackTab (_index: number, tab: BaseTabComponent): BaseTabComponent {
@@ -659,7 +696,14 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
             const index = this.groupOrderOverride.indexOf(id)
             return index === -1 ? Number.MAX_SAFE_INTEGER : index
         }
-        groups.sort((a, b) => rank(a.id) - rank(b.id))
+        // Reapply persisted group order without gathering separate loose runs.
+        const named = groups.filter(g => g.id !== UNGROUPED_ID).sort((a, b) => rank(a.id) - rank(b.id))
+        let next = 0
+        groups.forEach((group, i) => {
+            if (group.id !== UNGROUPED_ID) {
+                groups[i] = named[next++]
+            }
+        })
         const live = new Set(groups.map(g => g.id))
         for (const id of this.collapsedIds) {
             if (!live.has(id)) {
@@ -756,20 +800,20 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
     }
 
     private moveGroupToIndex (groupId: string, targetIndex: number): void {
-        const order = this.groups.map(group => group.id)
-        const currentIndex = order.indexOf(groupId)
+        const order = [...this.groups]
+        const currentIndex = order.findIndex(g => g.id === groupId)
         if (currentIndex === -1) {
             return
         }
-        order.splice(currentIndex, 1)
+        const [moved] = order.splice(currentIndex, 1)
         const boundedIndex = Math.max(0, Math.min(targetIndex, order.length))
         if (boundedIndex === currentIndex) {
             return
         }
-        order.splice(boundedIndex, 0, groupId)
-        this.groupOrderOverride = order
+        order.splice(boundedIndex, 0, moved)
+        this.groupOrderOverride = order.map(g => g.id).filter(id => id !== UNGROUPED_ID)
         this.saveGroupOrder()
-        this.applyTabOrder(order.flatMap(id => this.groups.find(g => g.id === id)!.tabs))
+        this.applyTabOrder(order.flatMap(g => g.tabs))
     }
 
     private moveGroupBy (groupId: string, offset: number): void {
@@ -791,7 +835,7 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
 
         const order: BaseTabComponent[] = []
         for (const entry of this.groups) {
-            order.push(...(entry.id === group.id ? tabs : entry.tabs))
+            order.push(...(entry === group ? tabs : entry.tabs))
         }
         this.applyTabOrder(order)
     }
