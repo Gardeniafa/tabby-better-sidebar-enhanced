@@ -5,6 +5,10 @@
  * Formal register throughout (no "tú"), matching the project's chosen tone.
  */
 const es_ES: Record<string, string> = {
+    'Auto-group': 'Agrupar auto.',
+    'Fix numbers': 'Fijar números',
+    'Fixed tab numbers': 'Números de pestaña fijos',
+    'Keep tab numbers and shortcuts when reordering. New tabs reuse free numbers.': 'Al reordenar se conservan los números y atajos. Las pestañas nuevas reutilizan números libres.',
     'Release to create a group': 'Soltar para crear un grupo',
     'Owner': 'Propietario',
     'File group': 'Grupo',

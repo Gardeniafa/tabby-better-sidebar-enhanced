@@ -47,6 +47,24 @@
             .fa.fa-fw.fas.fa-folder-open.me-1
             span SFTP
 
+    .sp-session-controls(*ngIf='controls.showTabControls')
+        button.sp-auto-group(
+            type='button',
+            [attr.aria-pressed]='controls.autoGroup',
+            [title]="'Automatically group new sessions' | translate",
+            (click)='controls.setAutoGroup(!controls.autoGroup)'
+        )
+            i.fas.fa-layer-group(aria-hidden='true')
+            span {{ 'Auto-group' | translate }}
+        button.sp-fixed-indices(
+            type='button',
+            [attr.aria-pressed]='controls.fixedIndices',
+            [title]="'Fixed tab numbers' | translate",
+            (click)='controls.setFixedIndices(!controls.fixedIndices)'
+        )
+            i.fas.fa-list-ol(aria-hidden='true')
+            span {{ 'Fix numbers' | translate }}
+
     //- Hidden outright when nothing is connected rather than shown empty: a
     //- permanently visible "aucune session" header would cost a line of the
     //- tree for no information. Stays visible in SFTP mode too — an open

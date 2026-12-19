@@ -24,6 +24,8 @@ import {
     SplitTabComponent,
     TabContextMenuItemProvider,
 } from 'tabby-core'
+import { clampInViewport } from '../viewport'
+import { SessionControlsService } from '../sessionControls.service'
 import { SidebarPlusI18nService } from '../i18n'
 import { commonSource, groupExitSide, groupPalette, SessionGroups, tabDropAction, UNGROUPED_ID, validColor } from '../sessionGroups'
 
@@ -90,6 +92,7 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
     constructor (
         public app: AppService,
         public config: ConfigService,
+        public controls: SessionControlsService,
         private i18n: SidebarPlusI18nService,
         private profilesService: ProfilesService,
         private platform: PlatformService,
@@ -350,11 +353,7 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         if (current && current !== UNGROUPED_ID) {
             items.push({ label: this.i18n.t('Remove from group'), click: () => this.moveTab(tab, UNGROUPED_ID) })
         }
-        items.push({
-            label: this.i18n.t('Automatically group new sessions'),
-            type: 'checkbox', checked: this.autoGroup,
-            click: () => this.setAutoGroup(!this.autoGroup),
-        }, { type: 'separator' }, ...await this.buildContextMenu(tab))
+        items.push({ type: 'separator' }, ...await this.buildContextMenu(tab))
         if (!this.destroyed) {
             await this.platform.popupContextMenu(items, event)
         }
@@ -507,15 +506,6 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         this.scheduleActiveTabScroll()
     }
 
-    get autoGroup (): boolean {
-        return this.config.store.sidebarPlus.autoGroupNewSessions ?? true
-    }
-
-    setAutoGroup (value: boolean): void {
-        this.config.store.sidebarPlus.autoGroupNewSessions = value
-        void this.config.save()
-    }
-
     openEditor (event: MouseEvent, group: GroupedTabsView): void {
         event.preventDefault()
         event.stopPropagation()
@@ -527,10 +517,16 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         const rect = element.getBoundingClientRect()
         this.editor = {
             id: group.id, name: group.name, initial: group.name, color: group.color!,
-            x: Math.max(6, Math.min(rect.left, window.innerWidth - 284)),
-            y: rect.bottom + 272 <= window.innerHeight ? rect.bottom + 6 : Math.max(6, rect.top - 272),
+            x: rect.left, y: rect.bottom + 6,
         }
         this.cdr.detectChanges()
+        const panel = this.host.nativeElement.querySelector<HTMLElement>('.sp-group-editor')
+        if (panel) {
+            const height = panel.getBoundingClientRect().height
+            const y = rect.bottom + height + 12 <= window.innerHeight ? rect.bottom + 6 : rect.top - height - 6
+            Object.assign(this.editor, clampInViewport(panel, rect.left, y, 0))
+            this.cdr.detectChanges()
+        }
         window.requestAnimationFrame(() => {
             const input = this.host.nativeElement.querySelector<HTMLInputElement>('.sp-group-editor input[type=text]')
             input?.focus({ preventScroll: true })
@@ -678,7 +674,7 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         }
         this.pruneTabStates(new Set(this.app.tabs))
         this.palette = groupPalette(this.config.store.sidebarPlus.sessionGroupPalette)
-        const groups = this.sessions.sync(sources, this.autoGroup).map(entry => {
+        const groups = this.sessions.sync(sources, this.controls.autoGroup).map(entry => {
             const loose = entry.id === UNGROUPED_ID
             const profile = profiles.get(entry.pureId)
             const color = loose ? null : entry.color ?? (validColor(profile?.color)

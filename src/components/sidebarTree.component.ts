@@ -48,6 +48,7 @@ import { ForwardedPortConfig, PortForwardType, SSHTabComponent } from 'tabby-ssh
  */
 type LiveForward = NonNullable<SSHTabComponent['sshSession']>['forwardedPorts'][number]
 import { SidebarSnippet, SidebarWorkspace } from '../configProvider'
+import { SessionControlsService } from '../sessionControls.service'
 import { SidebarPlusI18nService } from '../i18n'
 import { SidebarPlusSnippetsService } from '../snippets.service'
 import { SidebarPlusNoticesService } from '../notices.service'
@@ -584,6 +585,7 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
         @Inject(ProfileProvider) private profileProviders: ProfileProvider<Profile>[],
         private injector: Injector,
         private transfers: SidebarPlusTransfersService,
+        public controls: SessionControlsService,
         private i18n: SidebarPlusI18nService,
         private sftpView: SidebarPlusSftpViewService,
     ) { }

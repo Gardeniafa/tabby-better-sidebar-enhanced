@@ -5,6 +5,10 @@
  * Formal register throughout ("Sie"), matching the project's chosen tone.
  */
 const de_DE: Record<string, string> = {
+    'Auto-group': 'Gruppieren',
+    'Fix numbers': 'Nr. fixieren',
+    'Fixed tab numbers': 'Feste Tabnummern',
+    'Keep tab numbers and shortcuts when reordering. New tabs reuse free numbers.': 'Nummern und Tastenkürzel bleiben beim Verschieben erhalten. Neue Tabs nutzen freie Nummern.',
     'Release to create a group': 'Loslassen zum Gruppieren',
     'Owner': 'Besitzer',
     'File group': 'Gruppe',

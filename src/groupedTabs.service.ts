@@ -1,5 +1,6 @@
 import { ApplicationRef, ComponentRef, EnvironmentInjector, Injectable, NgZone, OnDestroy, createComponent } from '@angular/core'
-import { BaseTabComponent, ConfigService, HostWindowService } from 'tabby-core'
+import { BaseTabComponent, HostWindowService } from 'tabby-core'
+import { SessionControlsService } from './sessionControls.service'
 import { SessionGroups } from './sessionGroups'
 import { SidebarPlusGroupedTabsComponent } from './components/groupedTabs.component'
 
@@ -18,17 +19,14 @@ export class SidebarPlusGroupedTabsService implements OnDestroy {
     constructor (
         private appRef: ApplicationRef,
         private environmentInjector: EnvironmentInjector,
-        private config: ConfigService,
+        private controls: SessionControlsService,
         private hostWindow: HostWindowService,
         private zone: NgZone,
     ) { }
 
     sync (pluginEnabled: boolean): void {
-        const location = this.config.store.appearance?.tabsLocation
-        this.enabled = pluginEnabled
-            && (this.config.store.sidebarPlus?.groupTabsByFolder ?? true)
-            && location !== 'left'
-            && location !== 'right'
+        this.controls.sync(pluginEnabled)
+        this.enabled = pluginEnabled && this.controls.showTabControls
         if (!this.enabled) {
             this.stop()
             return

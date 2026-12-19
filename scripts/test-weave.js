@@ -251,3 +251,24 @@ test('preserve ownership without changing the original SFTP session or making ex
     const newerHost = { readdir: async () => [{ owner: 'root' }] }
     assert.equal(withOwnership(newerHost), newerHost)
 })
+
+const { TabIndices } = load('tabIndices')
+
+test('fixed numbers and keyboard targets survive sorting, pinning and gap reuse', () => {
+    const numbers = new TabIndices()
+    const a = {}, b = {}, c = {}, d = {}
+    numbers.sync([a, b, c])
+    numbers.sync([c, a, b])
+    assert.deepEqual([c, a, b].map(t => numbers.numberOf(t)), [3, 1, 2])
+    assert.equal(numbers.hotkey('tab-1', [c, a, b]), 'tab-2')
+    assert.equal(numbers.hotkey('next-tab', [c, a, b]), 'next-tab')
+    numbers.sync([c, a])
+    assert.equal(numbers.hotkey('tab-2', [c, a]), 'sidebar-plus-vacant-index')
+    assert.equal(numbers.hotkey('tab-3', [c, a]), 'tab-1')
+    numbers.sync([c, a, d])
+    assert.equal(numbers.numberOf(d), 2)
+    assert.equal(numbers.numberOf(b), undefined)
+    numbers.sync([])
+    numbers.sync([c, a, d])
+    assert.equal(numbers.numberOf(c), 1)
+})

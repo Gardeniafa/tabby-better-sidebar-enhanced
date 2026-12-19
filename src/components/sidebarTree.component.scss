@@ -96,6 +96,38 @@ sidebar-plus-tree .view-mode-bar {
     }
 }
 
+sidebar-plus-tree .sp-session-controls {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: .35rem;
+
+    button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        flex: 1 1 auto;
+        min-height: 25px;
+        padding: 2px 6px;
+        font-size: .75rem;
+        color: inherit;
+        background: transparent;
+        border: 1px solid var(--theme-secondary);
+        border-radius: .25rem;
+        cursor: pointer;
+
+        &:hover { background: var(--theme-secondary); }
+        &:focus-visible { outline: 2px solid var(--theme-primary); }
+        &[aria-pressed=true] {
+            background: color-mix(in srgb, var(--theme-primary) 16%, var(--theme-bg));
+            border-color: var(--theme-primary);
+            i { color: var(--theme-primary); }
+        }
+    }
+}
+
 // Scoped to the plugin's tag, like the .view-mode-bar rules above: this file
 // is injected as global CSS, and these class names are generic enough to hit
 // the rest of Tabby otherwise.

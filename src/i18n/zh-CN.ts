@@ -5,6 +5,10 @@
  * Plurals only carry the `other` category: Chinese has no grammatical number.
  */
 const zh_CN: Record<string, string> = {
+    'Auto-group': '自动分组',
+    'Fix numbers': '固定编号',
+    'Fixed tab numbers': '固定标签索引编号',
+    'Keep tab numbers and shortcuts when reordering. New tabs reuse free numbers.': '调整顺序后保留标签编号和对应的快捷键，新标签复用空闲编号。',
     'Release to create a group': '松手新建会话组',
     'Owner': '属主',
     'File group': '属组',

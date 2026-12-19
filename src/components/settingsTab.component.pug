@@ -95,7 +95,13 @@
               .title {{ lblAutoGroup }}
               .description {{ lblAutoGroupDesc }}
             .control
-              toggle([ngModel]='autoGroup', (ngModelChange)='setAutoGroup($event)')
+              toggle([ngModel]='controls.autoGroup', (ngModelChange)='controls.setAutoGroup($event)')
+          .form-line
+            .header
+              .title {{ 'Fixed tab numbers' | translate }}
+              .description {{ 'Keep tab numbers and shortcuts when reordering. New tabs reuse free numbers.' | translate }}
+            .control
+              toggle([ngModel]='controls.fixedIndices', (ngModelChange)='controls.setFixedIndices($event)')
           .form-line
             .header
               .title {{ lblCrossGroupDrag }} #[i.fas.fa-info-circle.info-hint([title]='lblCrossGroupDragHint')]

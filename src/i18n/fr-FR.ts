@@ -19,6 +19,10 @@
  * zero change).
  */
 const fr_FR: Record<string, string> = {
+    'Auto-group': 'Grouper auto.',
+    'Fix numbers': 'Nº fixes',
+    'Fixed tab numbers': 'Numéros d’onglet fixes',
+    'Keep tab numbers and shortcuts when reordering. New tabs reuse free numbers.': 'Conserver les numéros et raccourcis après déplacement. Les nouveaux onglets réutilisent les numéros libres.',
     'Release to create a group': 'Relâcher pour créer un groupe',
     'Owner': 'Propriétaire',
     'File group': 'Groupe',

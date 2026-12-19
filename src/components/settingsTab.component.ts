@@ -10,6 +10,7 @@ import { SidebarSnippet } from '../configProvider'
 import { SidebarPlusEditorService } from '../editorLauncher.service'
 import { hostSupports } from '../hostCompat'
 import { normalizeSftpDateFormat } from '../sftpDate'
+import { SessionControlsService } from '../sessionControls.service'
 import { SidebarPlusI18nService } from '../i18n'
 import { SidebarPlusSnippetsService } from '../snippets.service'
 
@@ -90,6 +91,7 @@ export class SidebarPlusSettingsTabComponent {
         private snippetsService: SidebarPlusSnippetsService,
         private ngbModal: NgbModal,
         private zone: NgZone,
+        public controls: SessionControlsService,
         private i18n: SidebarPlusI18nService,
         @Optional() @Inject(BETTER_PANEL_EMBEDDED) embedded: unknown,
     ) {
@@ -539,15 +541,6 @@ export class SidebarPlusSettingsTabComponent {
     get lblResetPalette (): string { return this.i18n.t('Reset colors') }
     get lblFollowDirectory (): string { return this.i18n.t('Follow terminal directory') }
     get lblFollowDirectoryDesc (): string { return this.i18n.t('All SSH hosts share this switch. The shell must report its directory via OSC 7 or OSC 1337.') }
-
-    get autoGroup (): boolean {
-        return this.config.store.sidebarPlus.autoGroupNewSessions ?? true
-    }
-
-    async setAutoGroup (value: boolean): Promise<void> {
-        this.config.store.sidebarPlus.autoGroupNewSessions = value
-        await this.config.save()
-    }
 
     get palette (): string[] {
         return groupPalette(this.config.store.sidebarPlus.sessionGroupPalette)

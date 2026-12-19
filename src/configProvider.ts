@@ -270,6 +270,7 @@ export class SidebarPlusConfigProvider extends ConfigProvider {
             // 把标签拖进别的分组（改变归属）。
             groupTabsCrossGroupDrag: true,
             autoGroupNewSessions: true,
+            fixedTabIndices: false,
             sessionGroupPalette: [...DEFAULT_PALETTE],
             // How `.workspace-bar` itself is shown once showWorkspaces is on:
             // 'tabs' is the original flex-wrap strip (wraps onto more rows as
