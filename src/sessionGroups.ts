@@ -19,10 +19,14 @@ export function tabDropAction (fraction: number, canStack: boolean): 'stack'|'be
 export function groupExitSide (
     x: number, dx: number, strip: { left: number, right: number }, first: boolean, last: boolean,
 ): 'left'|'right'|null {
-    if (dx >= 28 && x >= strip.right - (last ? 28 : -12)) {
+    const threshold = 28
+    const outside = 12
+    const right = last ? strip.right - threshold : strip.right + outside
+    const left = first ? strip.left + threshold : strip.left - outside
+    if (dx >= threshold && x >= right) {
         return 'right'
     }
-    if (dx <= -28 && x <= strip.left + (first ? 28 : -12)) {
+    if (dx <= -threshold && x <= left) {
         return 'left'
     }
     return null
@@ -100,7 +104,7 @@ export class SessionGroups<T extends object> {
     }
 
     // Re-evaluate purity on every refresh, but auto-assign only newly opened
-    // tabs. A drag to the ungrouped area is an explicit assignment as well.
+    // tabs. Leaving a group is an explicit assignment as well.
     sync (sources: Map<T, string|null|undefined>, auto: boolean): SessionGroupView<T>[] {
         const buckets = new Map<string, T[]>()
         const add = (id: string, tab: T) => {

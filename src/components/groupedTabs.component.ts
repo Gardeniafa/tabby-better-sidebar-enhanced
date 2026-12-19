@@ -473,14 +473,7 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         if (action === 'join') {
             this.moveTab(tab, group.id)
         } else if (action === 'left' || action === 'right') {
-            this.sessions.move(tab, UNGROUPED_ID)
-            const order = this.groups.flatMap(g => g.tabs)
-            const edge = action === 'left' ? group.tabs[0] : group.tabs[group.tabs.length - 1]
-            if (edge !== tab) {
-                order.splice(order.indexOf(tab), 1)
-                order.splice(order.indexOf(edge) + Number(action === 'right'), 0, tab)
-            }
-            this.applyTabOrder(order)
+            this.moveTab(tab, UNGROUPED_ID, action)
         } else if (target && this.app.tabs.includes(target)) {
             if (action === 'stack') {
                 const id = this.sessions.create(target)
@@ -495,19 +488,27 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         }
     }
 
-    private moveTab (tab: BaseTabComponent, id: string): void {
+    private moveTab (tab: BaseTabComponent, id: string, side: 'left'|'right' = 'right'): void {
         if (!this.app.tabs.includes(tab) || this.closingGroupIds.has(id)) {
             return
         }
-        const target = this.groups.find(g => g.id === id)
-        if (!target && id !== UNGROUPED_ID) {
+        // Independent tabs can occupy several runs. Both the menu and drag
+        // gesture should leave the tab alongside the group it came from.
+        const target = id === UNGROUPED_ID
+            ? this.groups.find(g => g.tabs.includes(tab))
+            : this.groups.find(g => g.id === id)
+        if (!target) {
             return
         }
         this.sessions.move(tab, id)
         this.expandGroupOf(tab)
-        const order = this.groups.flatMap(g => g.tabs).filter(t => t !== tab)
-        const last = target?.tabs[target.tabs.length - 1]
-        order.splice(last ? order.indexOf(last) + 1 : order.length, 0, tab)
+        const order = this.groups.flatMap(g => {
+            const tabs = g.tabs.filter(t => t !== tab)
+            if (g === target) {
+                tabs.splice(side === 'left' ? 0 : tabs.length, 0, tab)
+            }
+            return tabs
+        })
         this.applyTabOrder(order)
         this.scheduleActiveTabScroll()
     }
