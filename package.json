@@ -1,7 +1,7 @@
 {
   "name": "tabby-weave",
-  "version": "1.1.0",
-  "description": "Weave Sidebar for Tabby — stack tabs into colored groups and customize SFTP columns with terminal directory tracking.",
+  "version": "1.2.0",
+  "description": "Weave Sidebar for Tabby supports colored tab groups, fixed tab numbers, synchronized input across selected panes and SFTP directory tracking.",
   "homepage": "https://github.com/Gardeniafa/tabby-better-sidebar-enhanced",
   "repository": {
     "type": "git",
