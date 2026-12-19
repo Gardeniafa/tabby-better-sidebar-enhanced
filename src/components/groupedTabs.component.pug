@@ -52,6 +52,7 @@
                 *ngFor='let tab of group.tabs; trackBy: trackTab',
                 cdkDrag,
                 [cdkDragData]='tab',
+                [cdkDragDisabled]='controls.broadcast.active',
                 (cdkDragStarted)='onTabDragStarted(tab)',
                 (cdkDragMoved)='onTabDragMoved($event)',
                 (cdkDragEnded)='onTabDragEnded()',
@@ -151,6 +152,6 @@
     button.sp-menu-item(type='button', (click)='dissolveGroup()')
         i.fas.fa-fw.fa-unlink
         | {{ 'Ungroup all tabs' | translate }}
-    button.sp-menu-item.sp-danger(type='button', (click)='closeGroup()')
+    button.sp-menu-item.sp-danger(type='button', [disabled]='!canCloseEditedGroup', (click)='closeGroup()')
         i.fas.fa-fw.fa-times
         | {{ 'Close group (all tabs)' | translate }}

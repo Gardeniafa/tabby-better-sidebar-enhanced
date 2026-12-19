@@ -117,3 +117,59 @@ body:has(sidebar-plus-sftp-dock.sidebar-plus-win-inset:not([hidden])) .tab-bar >
     display: none;
 }
 
+// While the split is locked, leave its grips visible beside the checkboxes
+// but disable both drag entry points and the resize handles.
+body.sp-broadcasting {
+    .content-tab-active {
+        split-tab-drop-zone, split-tab-spanner,
+        split-tab-pane-label .rearrange-overlay {
+            display: none !important;
+        }
+        terminal-toolbar .drag-handle { pointer-events: none; }
+    }
+
+    .sp-sync-pane {
+        --sp-sync-color: var(--theme-secondary);
+        &.sp-sync-selected {
+            --sp-sync-color: var(--bs-warning);
+            opacity: 1 !important;
+        }
+        > .toolbar-pin-button { display: none; }
+        > terminal-toolbar {
+            opacity: 1 !important;
+            transform: none !important;
+            padding-inline: 8px;
+        }
+        > .terminal-toolbar-spacer {
+            display: flex;
+            align-items: center;
+            flex: none;
+            height: 40px;
+            padding-inline: 8px;
+            border-top: 2px solid var(--sp-sync-color);
+            background: color-mix(in srgb, var(--sp-sync-color) 10%, var(--theme-bg));
+        }
+    }
+
+    .sp-sync-switch {
+        display: inline-flex;
+        align-items: center;
+        flex: none;
+        gap: 6px;
+        margin: 0 6px 0 0;
+        padding: 5px;
+        border-radius: 4px;
+        cursor: pointer;
+        color: var(--theme-fg);
+        &:hover { background: var(--theme-secondary); }
+        input {
+            width: 15px;
+            height: 15px;
+            margin: 0;
+            accent-color: var(--bs-warning);
+            cursor: pointer;
+        }
+        input:checked + i { color: var(--bs-warning); }
+        input:not(:checked) + i { opacity: .4; }
+    }
+}

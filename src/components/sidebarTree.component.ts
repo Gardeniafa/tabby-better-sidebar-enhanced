@@ -1438,10 +1438,14 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
             await this.launchProfile(profile)
             return
         }
+        if (this.controls.broadcast.locks(active)) {
+            this.notifications.notice(this.controls.broadcast.title)
+            return
+        }
         this.noticeUnansweredVariables(profile)
         this.recordRecentProfile(profile)
         const params = await this.profilesService.newTabParametersForProfile(this.withWorkspaceColor(profile))
-        if (!params) {
+        if (!params || this.controls.broadcast.locks(active)) {
             return
         }
         const tab = this.tabsService.create(params)

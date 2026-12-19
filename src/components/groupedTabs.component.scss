@@ -501,8 +501,8 @@ sidebar-plus-grouped-tabs {
         text-align: left;
         border: 0;
         border-radius: 6px;
-        &:hover { background: var(--theme-secondary); }
-        input { margin: 0 2px; accent-color: var(--theme-primary); }
+        &:hover:enabled { background: var(--theme-secondary); }
+        &:disabled { cursor: default; opacity: .5; }
     }
     .sp-menu-divider { margin: 5px 0; border-top: 1px solid var(--theme-secondary); }
     .sp-danger { color: var(--bs-danger, #ef7676); }

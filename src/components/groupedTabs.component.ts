@@ -106,6 +106,7 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
     }
 
     ngOnInit (): void {
+        this.subscriptions.add(this.controls.broadcast.changed$.subscribe(() => this.cdr.markForCheck()))
         this.subscriptions.add(this.app.tabsChanged$.subscribe(() => this.scheduleRefresh()))
         this.subscriptions.add(this.app.tabDragActive$.subscribe(tab => {
             // CDK measures the receiving strip as the drag starts. Include
@@ -164,16 +165,18 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
         }
     }
 
+    get canCloseEditedGroup (): boolean {
+        const group = this.groups.find(g => g.id === this.editor?.id)
+        return !!group && !this.closingGroupIds.has(group.id) && !group.tabs.some(tab => this.controls.broadcast.locks(tab))
+    }
+
     async closeGroup (): Promise<void> {
         const group = this.groups.find(g => g.id === this.editor?.id)
+        if (!group || !this.canCloseEditedGroup) {
+            return
+        }
         this.editor = null
-        if (!group) {
-            return
-        }
         this.hideTooltip()
-        if (this.closingGroupIds.has(group.id)) {
-            return
-        }
         this.closingGroupIds.add(group.id)
         try {
             // 使用点击时的快照，逐个保留会话关闭确认；取消后停止关闭后续标签。
@@ -443,6 +446,9 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
             return
         }
 
+        if (this.controls.broadcast.active) {
+            return
+        }
         const drop = this.stripTarget(item, event.dropPoint, event.distance.x)
         let tab = item
         if (!this.app.tabs.includes(tab)) {
@@ -593,7 +599,7 @@ export class SidebarPlusGroupedTabsComponent implements OnInit, OnDestroy {
     }
 
     canCloseTab (tab: BaseTabComponent): boolean {
-        return !this.config.store.terminal.hideCloseButton && !tab.effectivelyPinned
+        return !this.config.store.terminal.hideCloseButton && !tab.effectivelyPinned && !this.controls.broadcast.locks(tab)
     }
 
     showProfileIcon (tab: BaseTabComponent): boolean {

@@ -47,8 +47,9 @@
             .fa.fa-fw.fas.fa-folder-open.me-1
             span SFTP
 
-    .sp-session-controls(*ngIf='controls.showTabControls')
+    .sp-session-controls(*ngIf='controls.showTabControls || controls.broadcast.visible')
         button.sp-auto-group(
+            *ngIf='controls.showTabControls',
             type='button',
             [attr.aria-pressed]='controls.autoGroup',
             [title]="'Automatically group new sessions' | translate",
@@ -57,6 +58,7 @@
             i.fas.fa-layer-group(aria-hidden='true')
             span {{ 'Auto-group' | translate }}
         button.sp-fixed-indices(
+            *ngIf='controls.showTabControls',
             type='button',
             [attr.aria-pressed]='controls.fixedIndices',
             [title]="'Fixed tab numbers' | translate",
@@ -64,6 +66,19 @@
         )
             i.fas.fa-list-ol(aria-hidden='true')
             span {{ 'Fix numbers' | translate }}
+
+        button.sp-broadcast(
+            *ngIf='controls.broadcast.visible',
+            type='button',
+            [attr.aria-pressed]='controls.broadcast.active',
+            [title]='controls.broadcast.title',
+            [attr.aria-label]='controls.broadcast.title',
+            [disabled]='!controls.broadcast.active && !controls.broadcast.available',
+            (click)='controls.broadcast.toggle()'
+        )
+            i.fas.fa-broadcast-tower(aria-hidden='true')
+            span {{ controls.broadcast.active ? ('Stop sync' | translate) : ('Sync input' | translate) }}
+            strong(*ngIf='controls.broadcast.active') {{ controls.broadcast.count }}
 
     //- Hidden outright when nothing is connected rather than shown empty: a
     //- permanently visible "aucune session" header would cost a line of the

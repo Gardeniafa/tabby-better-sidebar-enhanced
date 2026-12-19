@@ -126,6 +126,16 @@ sidebar-plus-tree .sp-session-controls {
             i { color: var(--theme-primary); }
         }
     }
+
+    .sp-broadcast {
+        &:disabled { opacity: .5; cursor: default; }
+        &[aria-pressed=true] {
+            border-color: var(--bs-warning);
+            background: var(--bs-warning);
+            color: var(--theme-warning-fg, #171717);
+            i { color: inherit; }
+        }
+    }
 }
 
 // Scoped to the plugin's tag, like the .view-mode-bar rules above: this file
