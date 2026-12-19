@@ -1,3 +1,11 @@
+// Tabby fades --theme-bg-more when vibrancy is enabled. Preserve its shade
+// while keeping text from the terminal underneath out of floating panels.
+@mixin floating-surface {
+    background: var(--theme-bg, var(--bs-body-bg, Canvas));
+    background-color: rgb(from var(--theme-bg-more, var(--theme-bg, Canvas)) r g b / 1);
+    color: var(--theme-fg);
+}
+
 // 全局加载：纯色组名、连续分组色线和抬起的活动标签沿用 Chrome 的布局。
 sidebar-plus-grouped-tabs {
     display: flex;
@@ -375,8 +383,7 @@ sidebar-plus-grouped-tabs {
     max-width: 420px;
     padding: 8px 12px;
     border-radius: 8px;
-    background: var(--theme-bg-more);
-    color: var(--theme-fg);
+    @include floating-surface;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
     pointer-events: none;
 }
@@ -428,8 +435,7 @@ sidebar-plus-grouped-tabs {
     padding: 10px 24px;
     border: 1px dashed var(--theme-primary);
     border-radius: 8px;
-    background: var(--theme-bg-more);
-    color: var(--theme-fg);
+    @include floating-surface;
     font-size: 13px;
 }
 .content.main:not(.tabs-on-top) .sp-release-tab {
@@ -446,8 +452,7 @@ sidebar-plus-grouped-tabs {
     padding: 12px;
     border: 1px solid var(--theme-secondary);
     border-radius: 12px;
-    background: var(--theme-bg-more);
-    color: var(--theme-fg);
+    @include floating-surface;
     box-shadow: 0 8px 26px #0005;
     font-size: 13px;
     -webkit-app-region: no-drag;
